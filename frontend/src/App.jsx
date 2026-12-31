@@ -9,6 +9,7 @@ import ValidationView from './components/ValidationView';
 import {
   SAMPLE_OPTIONS,
   fetchModelMetrics,
+  fetchPhysicsStats,
   fetchRawAudit,
   fetchResultsCsv,
   fetchSampleRecording,
@@ -25,6 +26,11 @@ import {
   extract15FromSource,
   riskPalette,
 } from './utils/ergonomics';
+import {
+  VIDEO_DENSITY_PRESETS,
+  computeDensityVolume,
+  createCausalKinematicsState,
+} from './utils/physics';
 
 function nearestFrameIndex(times, targetT) {
   if (!times?.length) return 0;
@@ -46,6 +52,7 @@ export default function App() {
   // Model validation data
   const [modelMetrics, setModelMetrics] = useState(null);
   const [v5Stats, setV5Stats] = useState(null);
+  const [physicsStats, setPhysicsStats] = useState(null);
   const [rawAudit, setRawAudit] = useState(null);
   const [csvRows, setCsvRows] = useState([]);
 
@@ -58,8 +65,14 @@ export default function App() {
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
   const [uploading, setUploading] = useState(false);
 
-  // Weight-aware NIOSH + V5 parameters
+  // Weight-aware NIOSH + Part II Density/Mass parameters
   const [params, setParams] = useState({
+    massInputMode: 'direct',
+    materialId: 'plastic',
+    rho: 400,
+    boxL: 0.5,
+    boxW: 0.3,
+    boxH: 0.25,
     weightKg: 15,
     liftsPerMin: 2,
     gripQuality: 0.95,
@@ -87,6 +100,7 @@ export default function App() {
   const prevWristRef = useRef(null);
   const prevTimeMsRef = useRef(null);
   const liveBufferRef = useRef([]); // rolling 10 Hz buffer for /api/live-infer
+  const livePhysicsStateRef = useRef(createCausalKinematicsState());
   const lastLiveSampleMsRef = useRef(0);
   const lastInferPostMsRef = useRef(0);
   const inferBusyRef = useRef(false);
@@ -110,16 +124,18 @@ export default function App() {
     let cancelled = false;
     (async () => {
       try {
-        const [{ data, liveBackend }, rows, v5s, audit] = await Promise.all([
+        const [{ data, liveBackend }, rows, v5s, physS, audit] = await Promise.all([
           fetchModelMetrics(),
           fetchResultsCsv(),
           fetchV5Stats().catch(() => null),
+          fetchPhysicsStats().catch(() => null),
           fetchRawAudit().catch(() => null),
         ]);
         if (cancelled) return;
         setModelMetrics(data);
         setCsvRows(rows);
         setV5Stats(v5s);
+        setPhysicsStats(physS);
         setRawAudit(audit);
         setBackendLive(liveBackend);
       } catch (err) {
@@ -171,12 +187,22 @@ export default function App() {
     const w = opt?.defaultWeight;
     const lpm = opt?.defaultLpm ?? 2;
     const grip = opt?.defaultGrip ?? 0.95;
+    const dvPreset = VIDEO_DENSITY_PRESETS[sampleId];
     if (w != null) {
       setParams((prev) => ({
         ...prev,
         weightKg: w,
         liftsPerMin: lpm,
         gripQuality: grip,
+        ...(dvPreset
+          ? {
+              materialId: dvPreset.materialId,
+              rho: dvPreset.rho,
+              boxL: dvPreset.L,
+              boxW: dvPreset.W,
+              boxH: dvPreset.H,
+            }
+          : {}),
       }));
     }
     loadSample(sampleId, experimentalRgb, {
@@ -219,6 +245,7 @@ export default function App() {
                   v5_li: data.v5_li,
                   v5_risk: data.v5_risk,
                   v5_probs: data.v5_probs,
+                  physics_series: data.physics_series,
                   bench_li: data.bench_li,
                   bench_rwl: data.bench_rwl,
                   bench_risk: data.bench_risk,
@@ -233,11 +260,22 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [params.weightKg, params.liftsPerMin, params.gripQuality, backendLive, mode, sampleId, experimentalRgb, recording]);
 
-  // Compute full biomechanical + NIOSH series whenever recording or weight parameters change
+  // Compute full biomechanical + NIOSH + Part II Physics series whenever recording or load changes
+  const pBasePa = useMemo(
+    () =>
+      computeDensityVolume({
+        rho: params.rho,
+        L: params.boxL,
+        W: params.boxW,
+        H: params.boxH,
+      }).pBasePa,
+    [params.rho, params.boxL, params.boxW, params.boxH]
+  );
+
   const series = useMemo(() => {
     if (!recording) return [];
-    return computeSeriesMetrics(recording, params);
-  }, [recording, params]);
+    return computeSeriesMetrics(recording, { ...params, pBasePa });
+  }, [recording, params, pBasePa]);
 
   const currentReplayMetrics = series[frameIdx] || null;
 
@@ -445,6 +483,12 @@ export default function App() {
       const pts15_2d = MP_TO_15.map((i) => lm2d[i]);
 
       const dtSec = prevTimeMsRef.current ? Math.max(0.02, (now - prevTimeMsRef.current) / 1000) : 0.1;
+      const curPBasePa = computeDensityVolume({
+        rho: paramsRef.current.rho,
+        L: paramsRef.current.boxL,
+        W: paramsRef.current.boxW,
+        H: paramsRef.current.boxH,
+      }).pBasePa;
       const ergo = computeErgonomics({
         pts15: pts15_3d,
         vis15,
@@ -454,6 +498,9 @@ export default function App() {
         gripQuality: paramsRef.current.gripQuality,
         prevWristMid: prevWristRef.current,
         dtSec,
+        timeSec: now / 1000,
+        pBasePa: curPBasePa,
+        physicsState: livePhysicsStateRef.current,
         strictFullBody: strictRef.current,
         autoWeightOnLift: Boolean(paramsRef.current.autoWeightOnLift),
       });
@@ -463,7 +510,8 @@ export default function App() {
         prevTimeMsRef.current = now;
       }
 
-      const pal = riskPalette(ergo.risk);
+      const effRisk = ergo.isValid && ergo.physics ? ergo.physics.compactBand : ergo.risk;
+      const pal = riskPalette(effRisk);
       ctx.lineCap = 'round';
       ctx.lineWidth = 4;
       ctx.strokeStyle = pal.stroke;
@@ -483,8 +531,22 @@ export default function App() {
         ctx.stroke();
       });
 
+      if (ergo.isValid && ergo.physics && ergo.physics.tauDynNm > 150) {
+        pushAlert(
+          new Date().toLocaleTimeString(),
+          'High Risk',
+          `L5/S1 Lumbar Torque ${ergo.physics.tauDynNm.toFixed(1)} N·m > 150 N·m (r=${ergo.physics.rM.toFixed(2)} m, F_dyn=${ergo.physics.fDynN.toFixed(0)} N)`
+        );
+      } else if (ergo.isValid && ergo.physics && ergo.physics.pPalmKpa > 15) {
+        pushAlert(
+          new Date().toLocaleTimeString(),
+          'Warning',
+          `Palm Stress ${ergo.physics.pPalmKpa.toFixed(1)} kPa > 15.0 kPa (grip slippage risk)`
+        );
+      } else {
+        pushAlert(new Date().toLocaleTimeString(), ergo.risk, ergo.alert);
+      }
       setLiveMetrics(ergo);
-      pushAlert(new Date().toLocaleTimeString(), ergo.risk, ergo.alert);
 
       // Buffer ~10 Hz frames for real-time ST-GCN v4 backend inference when connected
       if (backendLiveRef.current && now - lastLiveSampleMsRef.current >= 95) {
@@ -533,6 +595,7 @@ export default function App() {
       prevWristRef.current = null;
       prevTimeMsRef.current = null;
       liveBufferRef.current = [];
+      livePhysicsStateRef.current = createCausalKinematicsState();
       setAlerts([]);
       lastAlertMsgRef.current = '';
       setCamActive(true);
@@ -645,6 +708,7 @@ export default function App() {
                 }}
                 mode={mode}
                 liveModelOut={liveModelOut}
+                params={params}
               />
             </div>
           </>
@@ -654,6 +718,7 @@ export default function App() {
             csvRows={csvRows}
             backendLive={backendLive}
             v5Stats={v5Stats}
+            physicsStats={physicsStats}
             rawAudit={rawAudit}
           />
         )}

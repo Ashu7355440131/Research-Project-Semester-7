@@ -2,7 +2,7 @@ import React from 'react';
 
 const BAND_LABELS = ['Negligible', 'Low', 'Medium', 'High', 'Very high'];
 
-export default function ValidationView({ metrics, csvRows, backendLive, v5Stats, rawAudit }) {
+export default function ValidationView({ metrics, csvRows, backendLive, v5Stats, physicsStats, rawAudit }) {
   if (!metrics) {
     return (
       <div className="panel" style={{ padding: 24 }}>
@@ -417,6 +417,100 @@ export default function ValidationView({ metrics, csvRows, backendLive, v5Stats,
               ))}
             </tbody>
           </table>
+        </section>
+      )}
+
+      {/* Part II Mechanical & Physics Verification (Tables 2-6 + Causal Physics ST-GCN) */}
+      {(physicsStats || rawAudit?.per_video?.[0]?.physics) && (
+        <section className="panel">
+          <div className="panel-head">
+            <h2>Part II Mechanical &amp; Physics-Based Factors Verification (Tables 2&ndash;6 &amp; Causal ST-GCN)</h2>
+            <span className="badge-subtle">
+              ergolift_physics_stgcn.pt &middot; Left-pad k<sub>t</sub>&minus;1=4 Causal &middot; Train W01&ndash;W03 / Held-Out W04
+            </span>
+          </div>
+
+          {physicsStats && (
+            <div className="val-kpi-strip" style={{ marginBottom: 14 }}>
+              <div className="panel val-kpi">
+                <span className="cell-lbl">Held-Out W04 Band Accuracy</span>
+                <strong className="mono">{(physicsStats.test_accuracy * 100).toFixed(2)}%</strong>
+                <span className="cell-sub">
+                  {physicsStats.evaluated_frames} unseen frames &middot; Safe/Warning classes
+                </span>
+              </div>
+              <div className="panel val-kpi">
+                <span className="cell-lbl">Compact Score MAE (0&ndash;100)</span>
+                <strong className="mono">{physicsStats.test_score_mae?.toFixed(2)}</strong>
+                <span className="cell-sub">Observed Macro-F1 {physicsStats.test_macro_f1?.toFixed(4)}</span>
+              </div>
+              <div className="panel val-kpi">
+                <span className="cell-lbl">Causal Convolution Padding</span>
+                <strong className="mono">k<sub>t</sub>=5, L-pad=4</strong>
+                <span className="cell-sub">Zero future frame lookahead</span>
+              </div>
+              <div className="panel val-kpi">
+                <span className="cell-lbl">8 Physics Fusion Channels</span>
+                <strong className="mono">m, F<sub>dyn</sub>, m<sub>eff</sub>, r, &tau;, P, P<sub>palm</sub>, &theta;</strong>
+                <span className="cell-sub">Fused with 15-joint 6-ch skeleton</span>
+              </div>
+            </div>
+          )}
+
+          {rawAudit?.per_video?.[0]?.physics && (
+            <div style={{ overflowX: 'auto' }}>
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Video</th>
+                    <th className="num">&rho; (kg/m&sup3;)</th>
+                    <th className="num">Vol (m&sup3;)</th>
+                    <th className="num">m (kg)</th>
+                    <th className="num">Max a<sub>y</sub></th>
+                    <th className="num">Peak F<sub>dyn</sub> (N)</th>
+                    <th className="num">Peak m<sub>eff</sub> (kg)</th>
+                    <th className="num">Avg r (m)</th>
+                    <th className="num">Peak &tau;<sub>dyn</sub> (N&middot;m)</th>
+                    <th className="num">Peak P<sub>mech</sub> (W)</th>
+                    <th className="num">Peak P<sub>palm</sub> (kPa)</th>
+                    <th className="num">Max &theta; (&deg;)</th>
+                    <th className="num">Peak Risk</th>
+                    <th className="num">AI Acc / MAE</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(rawAudit.per_video || []).map((v) => {
+                    const p = v.physics;
+                    if (!p) return null;
+                    return (
+                      <tr key={v.video_id}>
+                        <td><strong>{v.video_id}</strong></td>
+                        <td className="num mono">{p.rho.toFixed(0)}</td>
+                        <td className="num mono">{p.volume_m3.toFixed(4)}</td>
+                        <td className="num mono">{p.static_mass_kg.toFixed(2)}</td>
+                        <td className="num mono">{p.max_ay_m_s2.toFixed(2)}</td>
+                        <td className="num mono">{p.peak_f_dyn_N.toFixed(1)}</td>
+                        <td className="num mono">{p.peak_m_eff_kg.toFixed(2)}</td>
+                        <td className="num mono">{p.avg_r_m.toFixed(2)}</td>
+                        <td className="num mono" style={{ color: p.peak_tau_dyn_Nm > 150 ? '#cf222e' : undefined }}>
+                          {p.peak_tau_dyn_Nm.toFixed(1)}
+                        </td>
+                        <td className="num mono">{p.peak_p_mech_W.toFixed(1)}</td>
+                        <td className="num mono" style={{ color: p.peak_p_palm_kPa > 15 ? '#cf222e' : undefined }}>
+                          {p.peak_p_palm_kPa.toFixed(2)}
+                        </td>
+                        <td className="num mono">{p.max_trunk_deg.toFixed(1)}&deg;</td>
+                        <td className="num mono"><strong>{p.peak_compact_risk.toFixed(1)}</strong></td>
+                        <td className="num mono">
+                          {v.phys_risk_match_pct != null ? `${v.phys_risk_match_pct.toFixed(1)}% / ${v.phys_score_mae?.toFixed(1)}` : '—'}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
         </section>
       )}
 

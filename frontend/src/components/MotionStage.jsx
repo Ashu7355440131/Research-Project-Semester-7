@@ -22,6 +22,7 @@ export default function MotionStage({
   const replayCanvasRef = useRef(null);
   const stageRef = useRef(null);
   const [rigView, setRigView] = useState('15'); // '15' | 'full'
+  const [showVectors, setShowVectors] = useState(true);
 
   // Draw replay skeleton frame onto canvas
   useEffect(() => {
@@ -160,13 +161,83 @@ export default function MotionStage({
         ctx.strokeStyle = v < 0.5 ? '#475569' : pal.stroke;
         ctx.stroke();
       });
+
+      // Draw mechanical lever arm r (L5/S1 hip midpoint -> wrist midpoint) & dynamic force vector
+      const ph = currentMetrics?.physics;
+      if (showVectors && ph && (recording.kind === 'replay15' || rigView === '15') && projected.length >= 13) {
+        const lSh = projected[1];
+        const rSh = projected[2];
+        const lWr = projected[5];
+        const rWr = projected[6];
+        const lHp = projected[7];
+        const rHp = projected[8];
+        if (lHp && rHp && lWr && rWr) {
+          const hx = 0.5 * (lHp[0] + rHp[0]);
+          const hy = 0.5 * (lHp[1] + rHp[1]);
+          const wx = 0.5 * (lWr[0] + rWr[0]);
+          const wy = 0.5 * (lWr[1] + rWr[1]);
+
+          // Horizontal lever arm caliper from L5/S1 to wrist drop line
+          ctx.save();
+          ctx.strokeStyle = '#d97706';
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([4, 3]);
+          ctx.beginPath();
+          ctx.moveTo(hx, hy);
+          ctx.lineTo(wx, hy);
+          ctx.lineTo(wx, wy);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.font = '600 10.5px ui-monospace, monospace';
+          ctx.fillStyle = '#fbbf24';
+          ctx.textAlign = 'center';
+          ctx.fillText(`r=${ph.rM.toFixed(2)}m`, 0.5 * (hx + wx), hy + 13);
+
+          // Trunk vertical reference & angle at L5/S1
+          if (lSh && rSh) {
+            const sx = 0.5 * (lSh[0] + rSh[0]);
+            const sy = 0.5 * (lSh[1] + rSh[1]);
+            const trunkLen = Math.hypot(sx - hx, sy - hy);
+            ctx.strokeStyle = 'rgba(203, 213, 225, 0.35)';
+            ctx.lineWidth = 1.2;
+            ctx.setLineDash([3, 3]);
+            ctx.beginPath();
+            ctx.moveTo(hx, hy);
+            ctx.lineTo(hx, hy - Math.max(40, trunkLen * 0.85));
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
+
+          // F_dyn arrow scaled at wrist midpoint when carrying load
+          if (ph.fDynN > 1) {
+            const arrowLen = Math.min(54, 16 + ph.fDynN * 0.14);
+            ctx.strokeStyle = '#38bdf8';
+            ctx.fillStyle = '#38bdf8';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(wx, wy);
+            ctx.lineTo(wx, wy - arrowLen);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(wx, wy - arrowLen - 5);
+            ctx.lineTo(wx - 4, wy - arrowLen + 2);
+            ctx.lineTo(wx + 4, wy - arrowLen + 2);
+            ctx.closePath();
+            ctx.fill();
+            ctx.textAlign = 'left';
+            ctx.fillText(`Fdyn=${ph.fDynN.toFixed(0)}N`, wx + 7, wy - arrowLen + 6);
+          }
+          ctx.restore();
+        }
+      }
     };
 
     draw();
     const ro = new ResizeObserver(draw);
     ro.observe(stage);
     return () => ro.disconnect();
-  }, [mode, recording, frameIdx, currentMetrics, rigView, videoRef]);
+  }, [mode, recording, frameIdx, currentMetrics, rigView, showVectors, videoRef]);
 
   const pal = riskPalette(currentMetrics?.risk || 'Safe');
   const totalFrames = recording?.times?.length || 0;
@@ -205,6 +276,16 @@ export default function MotionStage({
         </div>
 
         <div className="hud-right">
+          {mode === 'replay' && (
+            <button
+              type="button"
+              className="hud-rig-btn"
+              onClick={() => setShowVectors((v) => !v)}
+              title="Toggle mechanical lever arm (r) and dynamic force (F_dyn) caliper"
+            >
+              {showVectors ? 'Vectors On' : 'Vectors Off'}
+            </button>
+          )}
           {mode === 'replay' && recording?.kind === 'replay15' && (
             <span className="hud-clock">
               {recording.worker_id} &middot; {recording.camera_id} &middot; {currentMetrics?.phase || 'Idle'}

@@ -1,8 +1,9 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 export default function TimelineChart({ recording, series, frameIdx, onSeek }) {
   const canvasRef = useRef(null);
   const wrapRef = useRef(null);
+  const [channel, setChannel] = useState('physics'); // 'physics' | 'mechanics' | 'niosh'
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -13,7 +14,7 @@ export default function TimelineChart({ recording, series, frameIdx, onSeek }) {
       const rect = wrap.getBoundingClientRect();
       const dpr = window.devicePixelRatio || 1;
       const w = Math.max(1, Math.round(rect.width));
-      const h = 164;
+      const h = 168;
       if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
         canvas.width = Math.round(w * dpr);
         canvas.height = Math.round(h * dpr);
@@ -24,8 +25,8 @@ export default function TimelineChart({ recording, series, frameIdx, onSeek }) {
 
       if (!recording || !series.length) return;
 
-      const left = 36;
-      const right = 38;
+      const left = 40;
+      const right = 42;
       const top = 14;
       const bottom = 24;
       const pw = w - left - right;
@@ -35,12 +36,53 @@ export default function TimelineChart({ recording, series, frameIdx, onSeek }) {
 
       const mx = (t) => left + (t / endT) * pw;
       const isReplay15 = recording.kind === 'replay15';
-      const myReba = (v) => top + ((15 - v) / 14) * ph;
+
+      const myScore = (v) => top + ((100 - Math.min(100, Math.max(0, v))) / 100) * ph;
+      const myTorque = (v) => top + ((250 - Math.min(250, Math.max(0, v))) / 250) * ph;
+      const myEffMass = (v) => top + ((35 - Math.min(35, Math.max(0, v))) / 35) * ph;
       const myLi = (v) => top + (((isReplay15 ? 3.5 : 3.0) - Math.min(isReplay15 ? 3.5 : 3.0, Math.max(0, v))) / (isReplay15 ? 3.5 : 3.0)) * ph;
+      const myReba = (v) => top + ((15 - v) / 14) * ph;
 
       ctx.font = '10px ui-monospace, SFMono-Regular, monospace';
-      if (isReplay15) {
-        // Horizontal NIOSH & AI LI gridlines (0 .. 3.5)
+
+      if (channel === 'physics') {
+        ctx.textAlign = 'right';
+        for (const sv of [0, 35, 65, 100]) {
+          const y = myScore(sv);
+          ctx.strokeStyle = sv === 65 ? '#fecaca' : sv === 35 ? '#fde68a' : '#eef1f4';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(left, y);
+          ctx.lineTo(w - right, y);
+          ctx.stroke();
+          ctx.fillStyle = sv === 65 ? '#cf222e' : sv === 35 ? '#9a6700' : '#6e7781';
+          ctx.fillText(String(sv), left - 6, y + 3);
+        }
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#cf222e';
+        ctx.fillText('High', w - right + 5, myScore(65) + 3);
+        ctx.fillStyle = '#9a6700';
+        ctx.fillText('Warn', w - right + 5, myScore(35) + 3);
+      } else if (channel === 'mechanics') {
+        ctx.textAlign = 'right';
+        for (const tv of [0, 75, 150, 250]) {
+          const y = myTorque(tv);
+          ctx.strokeStyle = tv === 150 ? '#fecaca' : '#eef1f4';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(left, y);
+          ctx.lineTo(w - right, y);
+          ctx.stroke();
+          ctx.fillStyle = tv === 150 ? '#cf222e' : '#6e7781';
+          ctx.fillText(`${tv}`, left - 6, y + 3);
+        }
+        ctx.textAlign = 'left';
+        for (const mv of [0, 15, 23, 35]) {
+          const y = myEffMass(mv);
+          ctx.fillStyle = mv === 23 ? '#0f5c5c' : '#8b949e';
+          ctx.fillText(`${mv}kg`, w - right + 5, y + 3);
+        }
+      } else if (isReplay15) {
         ctx.textAlign = 'right';
         for (const lv of [0, 1, 1.5, 2, 3]) {
           const y = myLi(lv);
@@ -54,7 +96,6 @@ export default function TimelineChart({ recording, series, frameIdx, onSeek }) {
           ctx.fillText(lv.toFixed(1), left - 6, y + 3);
         }
       } else {
-        // Horizontal REBA gridlines
         ctx.textAlign = 'right';
         for (const v of [1, 4, 7, 11, 15]) {
           const y = myReba(v);
@@ -67,8 +108,6 @@ export default function TimelineChart({ recording, series, frameIdx, onSeek }) {
           ctx.fillStyle = '#6e7781';
           ctx.fillText(String(v), left - 6, y + 3);
         }
-
-        // Right axis ticks for LI (0..3)
         ctx.textAlign = 'left';
         for (const liVal of [0, 1, 1.5, 3]) {
           const y = myLi(liVal);
@@ -111,8 +150,37 @@ export default function TimelineChart({ recording, series, frameIdx, onSeek }) {
         ctx.restore();
       };
 
-      if (isReplay15) {
-        // Weight-aware NIOSH benchmark LI
+      if (channel === 'physics') {
+        drawLine(
+          series.map((m) => (m.isValid && m.physics ? m.physics.compactScore : null)),
+          myScore,
+          '#0f5c5c',
+          2.1,
+          false
+        );
+        drawLine(
+          series.map((m) => (m.isValid ? m.physAiScore : null)),
+          myScore,
+          '#2563eb',
+          1.6,
+          true
+        );
+      } else if (channel === 'mechanics') {
+        drawLine(
+          series.map((m) => (m.isValid && m.physics ? m.physics.tauDynNm : null)),
+          myTorque,
+          '#cf222e',
+          1.9,
+          false
+        );
+        drawLine(
+          series.map((m) => (m.isValid && m.physics ? m.physics.mEffKg : null)),
+          myEffMass,
+          '#0f5c5c',
+          1.7,
+          true
+        );
+      } else if (isReplay15) {
         drawLine(
           series.map((m) => (m.isValid ? m.li : null)),
           myLi,
@@ -120,7 +188,6 @@ export default function TimelineChart({ recording, series, frameIdx, onSeek }) {
           1.6,
           true
         );
-        // Weight-aware ST-GCN v5 AI LI
         drawLine(
           series.map((m) => (m.isValid ? m.v5Li : null)),
           myLi,
@@ -129,38 +196,10 @@ export default function TimelineChart({ recording, series, frameIdx, onSeek }) {
           false
         );
       } else {
-        // Ground-truth published REBA
-        drawLine(
-          series.map((m) => m.truth),
-          myReba,
-          '#9a6700',
-          1.5,
-          true
-        );
-        // Weight-aware NIOSH LI
-        drawLine(
-          series.map((m) => m.li),
-          myLi,
-          '#cf222e',
-          1.5,
-          false
-        );
-        // Weight-aware ST-GCN v5 AI LI
-        drawLine(
-          series.map((m) => m.v5Li),
-          myLi,
-          '#2563eb',
-          1.5,
-          true
-        );
-        // ST-GCN v4 predicted REBA
-        drawLine(
-          series.map((m) => m.stgcnScore),
-          myReba,
-          '#0f5c5c',
-          2.0,
-          false
-        );
+        drawLine(series.map((m) => m.truth), myReba, '#9a6700', 1.5, true);
+        drawLine(series.map((m) => m.li), myLi, '#cf222e', 1.5, false);
+        drawLine(series.map((m) => m.v5Li), myLi, '#2563eb', 1.5, true);
+        drawLine(series.map((m) => m.stgcnScore), myReba, '#0f5c5c', 2.0, false);
       }
 
       // Playhead cursor
@@ -179,16 +218,15 @@ export default function TimelineChart({ recording, series, frameIdx, onSeek }) {
     const ro = new ResizeObserver(draw);
     ro.observe(wrap);
     return () => ro.disconnect();
-  }, [recording, series, frameIdx]);
+  }, [recording, series, frameIdx, channel]);
 
   const handleClick = (e) => {
     if (!recording?.times?.length || !canvasRef.current) return;
     const rect = canvasRef.current.getBoundingClientRect();
-    const left = 36;
-    const right = 38;
+    const left = 40;
+    const right = 42;
     const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left - left) / (rect.width - left - right)));
     const targetT = ratio * (recording.times[recording.times.length - 1] || 0);
-    // Binary search nearest frame
     const arr = recording.times;
     let lo = 0;
     let hi = arr.length - 1;
@@ -201,24 +239,48 @@ export default function TimelineChart({ recording, series, frameIdx, onSeek }) {
     onSeek(best);
   };
 
-  const isReplay15 = recording?.kind === 'replay15';
-
   return (
     <div className="panel timeline-panel" ref={wrapRef}>
       <div className="panel-head">
-        <h2>{isReplay15 ? 'Synchronized Weight-Aware AI & NIOSH Timeline' : 'Synchronized Risk & REBA Timeline'}</h2>
+        <div className="segmented mini" role="group" aria-label="Timeline channel">
+          <button
+            type="button"
+            className={`seg-btn ${channel === 'physics' ? 'active' : ''}`}
+            onClick={() => setChannel('physics')}
+          >
+            Compact Risk (0&ndash;100)
+          </button>
+          <button
+            type="button"
+            className={`seg-btn ${channel === 'mechanics' ? 'active' : ''}`}
+            onClick={() => setChannel('mechanics')}
+          >
+            Torque &amp; Eff. Mass
+          </button>
+          <button
+            type="button"
+            className={`seg-btn ${channel === 'niosh' ? 'active' : ''}`}
+            onClick={() => setChannel('niosh')}
+          >
+            NIOSH &amp; ST-GCN
+          </button>
+        </div>
+
         <div className="chart-legend">
-          {isReplay15 ? (
+          {channel === 'physics' ? (
             <>
-              <span><i className="sw-stgcn" /> ST-GCN v5 AI LI</span>
-              <span><i className="sw-li" /> NIOSH Benchmark LI</span>
+              <span><i className="sw-stgcn" /> Compact Risk(t)</span>
+              <span><i className="sw-v5" /> Causal Physics ST-GCN</span>
+            </>
+          ) : channel === 'mechanics' ? (
+            <>
+              <span><i className="sw-li" /> &tau;<sub>dyn</sub> (N&middot;m, L)</span>
+              <span><i className="sw-stgcn" /> m<sub>eff</sub> (kg, R)</span>
             </>
           ) : (
             <>
-              <span><i className="sw-stgcn" /> ST-GCN v4 REBA (L)</span>
-              <span><i className="sw-truth" /> Published REBA (L)</span>
-              <span><i className="sw-li" /> NIOSH LI (R)</span>
-              <span><i className="sw-v5" /> ST-GCN v5 AI LI (R)</span>
+              <span><i className="sw-stgcn" /> ST-GCN v5 / v4</span>
+              <span><i className="sw-li" /> NIOSH LI</span>
             </>
           )}
         </div>

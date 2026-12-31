@@ -42,7 +42,27 @@
       "occluded_10hz": 0,
       "peak_li_bench": 0.88,
       "v5_risk_match_pct": 100.0,
-      "v5_li_mae": 0.112
+      "v5_li_mae": 0.112,
+      "phys_risk_acc_pct": 100.0,
+      "phys_score_mae": 0.17,
+      "physics": {
+        "video_id": "VID_01",
+        "rho": 250.0,
+        "volume_m3": 0.03,
+        "static_mass_kg": 7.51,
+        "static_weight_N": 73.67,
+        "max_ay_m_s2": 6.0,
+        "peak_f_dyn_N": 118.73,
+        "peak_m_eff_kg": 12.1,
+        "avg_r_m": 0.42,
+        "peak_tau_static_Nm": 50.61,
+        "peak_tau_dyn_Nm": 62.25,
+        "max_e_pot_J": 73.71,
+        "peak_p_mech_W": 123.26,
+        "peak_p_palm_kPa": 6.6,
+        "max_trunk_deg": 28.9,
+        "peak_compact_risk": 44.5
+      }
     },
     {
       "video_id": "VID_02",
@@ -65,7 +85,27 @@
       "occluded_10hz": 0,
       "peak_li_bench": 2.65,
       "v5_risk_match_pct": 88.0,
-      "v5_li_mae": 0.311
+      "v5_li_mae": 0.311,
+      "phys_risk_acc_pct": 98.7,
+      "phys_score_mae": 0.18,
+      "physics": {
+        "video_id": "VID_02",
+        "rho": 400.0,
+        "volume_m3": 0.0375,
+        "static_mass_kg": 15.01,
+        "static_weight_N": 147.25,
+        "max_ay_m_s2": 6.0,
+        "peak_f_dyn_N": 237.31,
+        "peak_m_eff_kg": 24.19,
+        "avg_r_m": 0.54,
+        "peak_tau_static_Nm": 125.16,
+        "peak_tau_dyn_Nm": 163.88,
+        "max_e_pot_J": 178.27,
+        "peak_p_mech_W": 539.95,
+        "peak_p_palm_kPa": 13.18,
+        "max_trunk_deg": 64.4,
+        "peak_compact_risk": 83.6
+      }
     },
     {
       "video_id": "VID_03",
@@ -88,7 +128,27 @@
       "occluded_10hz": 0,
       "peak_li_bench": 2.14,
       "v5_risk_match_pct": 94.2,
-      "v5_li_mae": 0.278
+      "v5_li_mae": 0.278,
+      "phys_risk_acc_pct": 99.5,
+      "phys_score_mae": 0.2,
+      "physics": {
+        "video_id": "VID_03",
+        "rho": 400.0,
+        "volume_m3": 0.03,
+        "static_mass_kg": 12.0,
+        "static_weight_N": 117.72,
+        "max_ay_m_s2": 6.0,
+        "peak_f_dyn_N": 189.72,
+        "peak_m_eff_kg": 19.34,
+        "avg_r_m": 0.49,
+        "peak_tau_static_Nm": 100.06,
+        "peak_tau_dyn_Nm": 139.2,
+        "max_e_pot_J": 139.81,
+        "peak_p_mech_W": 426.34,
+        "peak_p_palm_kPa": 10.54,
+        "max_trunk_deg": 48.8,
+        "peak_compact_risk": 74.6
+      }
     },
     {
       "video_id": "VID_04",
@@ -111,7 +171,27 @@
       "occluded_10hz": 0,
       "peak_li_bench": 3.28,
       "v5_risk_match_pct": 85.3,
-      "v5_li_mae": 0.316
+      "v5_li_mae": 0.316,
+      "phys_risk_acc_pct": 99.3,
+      "phys_score_mae": 0.23,
+      "physics": {
+        "video_id": "VID_04",
+        "rho": 600.0,
+        "volume_m3": 0.03,
+        "static_mass_kg": 18.01,
+        "static_weight_N": 176.68,
+        "max_ay_m_s2": 6.0,
+        "peak_f_dyn_N": 284.74,
+        "peak_m_eff_kg": 29.03,
+        "avg_r_m": 0.55,
+        "peak_tau_static_Nm": 150.18,
+        "peak_tau_dyn_Nm": 242.03,
+        "max_e_pot_J": 181.92,
+        "peak_p_mech_W": 715.37,
+        "peak_p_palm_kPa": 15.82,
+        "max_trunk_deg": 63.4,
+        "peak_compact_risk": 100.0
+      }
     },
     {
       "video_id": "VID_05",
@@ -134,7 +214,27 @@
       "occluded_10hz": 0,
       "peak_li_bench": 0.0,
       "v5_risk_match_pct": 100.0,
-      "v5_li_mae": 0.013
+      "v5_li_mae": 0.013,
+      "phys_risk_acc_pct": 100.0,
+      "phys_score_mae": 8.07,
+      "physics": {
+        "video_id": "VID_05",
+        "rho": 0.0,
+        "volume_m3": 0.0,
+        "static_mass_kg": 0.0,
+        "static_weight_N": 0.0,
+        "max_ay_m_s2": 6.0,
+        "peak_f_dyn_N": 0.0,
+        "peak_m_eff_kg": 0.0,
+        "avg_r_m": 0.23,
+        "peak_tau_static_Nm": 0.0,
+        "peak_tau_dyn_Nm": 0.0,
+        "max_e_pot_J": 0.0,
+        "peak_p_mech_W": 0.0,
+        "peak_p_palm_kPa": 0.0,
+        "max_trunk_deg": 10.4,
+        "peak_compact_risk": 0.0
+      }
     },
     {
       "video_id": "VID_06",
@@ -157,7 +257,27 @@
       "occluded_10hz": 30,
       "peak_li_bench": 1.99,
       "v5_risk_match_pct": 93.7,
-      "v5_li_mae": 0.279
+      "v5_li_mae": 0.279,
+      "phys_risk_acc_pct": 100.0,
+      "phys_score_mae": 0.28,
+      "physics": {
+        "video_id": "VID_06",
+        "rho": 400.0,
+        "volume_m3": 0.0275,
+        "static_mass_kg": 10.99,
+        "static_weight_N": 107.81,
+        "max_ay_m_s2": 6.0,
+        "peak_f_dyn_N": 173.75,
+        "peak_m_eff_kg": 17.71,
+        "avg_r_m": 0.49,
+        "peak_tau_static_Nm": 91.64,
+        "peak_tau_dyn_Nm": 147.69,
+        "max_e_pot_J": 132.34,
+        "peak_p_mech_W": 581.54,
+        "peak_p_palm_kPa": 9.65,
+        "max_trunk_deg": 54.2,
+        "peak_compact_risk": 77.2
+      }
     }
   ],
   "stage2": {
@@ -185,7 +305,9 @@
       "active_lift_frames": 74,
       "peak_li_bench": 0.88,
       "v5_risk_match_pct": 100.0,
-      "v5_li_mae": 0.112
+      "v5_li_mae": 0.112,
+      "phys_risk_acc_pct": 100.0,
+      "phys_score_mae": 0.17
     },
     {
       "video_id": "VID_02",
@@ -198,7 +320,9 @@
       "active_lift_frames": 93,
       "peak_li_bench": 2.65,
       "v5_risk_match_pct": 88.0,
-      "v5_li_mae": 0.311
+      "v5_li_mae": 0.311,
+      "phys_risk_acc_pct": 98.7,
+      "phys_score_mae": 0.18
     },
     {
       "video_id": "VID_03",
@@ -211,7 +335,9 @@
       "active_lift_frames": 38,
       "peak_li_bench": 2.14,
       "v5_risk_match_pct": 92.9,
-      "v5_li_mae": 0.294
+      "v5_li_mae": 0.294,
+      "phys_risk_acc_pct": 100.0,
+      "phys_score_mae": 0.21
     },
     {
       "video_id": "VID_03",
@@ -224,7 +350,9 @@
       "active_lift_frames": 46,
       "peak_li_bench": 2.12,
       "v5_risk_match_pct": 95.5,
-      "v5_li_mae": 0.262
+      "v5_li_mae": 0.262,
+      "phys_risk_acc_pct": 98.9,
+      "phys_score_mae": 0.18
     },
     {
       "video_id": "VID_04",
@@ -237,7 +365,9 @@
       "active_lift_frames": 92,
       "peak_li_bench": 3.28,
       "v5_risk_match_pct": 85.3,
-      "v5_li_mae": 0.316
+      "v5_li_mae": 0.316,
+      "phys_risk_acc_pct": 99.3,
+      "phys_score_mae": 0.23
     },
     {
       "video_id": "VID_05",
@@ -250,7 +380,9 @@
       "active_lift_frames": 0,
       "peak_li_bench": 0.0,
       "v5_risk_match_pct": 100.0,
-      "v5_li_mae": 0.013
+      "v5_li_mae": 0.013,
+      "phys_risk_acc_pct": 100.0,
+      "phys_score_mae": 8.07
     },
     {
       "video_id": "VID_06",
@@ -263,7 +395,9 @@
       "active_lift_frames": 30,
       "peak_li_bench": 1.99,
       "v5_risk_match_pct": 97.0,
-      "v5_li_mae": 0.285
+      "v5_li_mae": 0.285,
+      "phys_risk_acc_pct": 100.0,
+      "phys_score_mae": 0.3
     },
     {
       "video_id": "VID_06",
@@ -276,7 +410,9 @@
       "active_lift_frames": 56,
       "peak_li_bench": 1.99,
       "v5_risk_match_pct": 90.4,
-      "v5_li_mae": 0.273
+      "v5_li_mae": 0.273,
+      "phys_risk_acc_pct": 100.0,
+      "phys_score_mae": 0.26
     }
   ]
 }

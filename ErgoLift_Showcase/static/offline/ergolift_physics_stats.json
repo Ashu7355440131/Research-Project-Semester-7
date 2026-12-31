@@ -1,0 +1,99 @@
+{
+  "model_name": "CausalPhysicsSTGCN",
+  "checkpoint": "ergolift_physics_stgcn.pt",
+  "causal_kernel_t": 5,
+  "causal_left_pad": 4,
+  "joints": [
+    "nose",
+    "l_shoulder",
+    "r_shoulder",
+    "l_elbow",
+    "r_elbow",
+    "l_wrist",
+    "r_wrist",
+    "l_hip",
+    "r_hip",
+    "l_knee",
+    "r_knee",
+    "l_ankle",
+    "r_ankle",
+    "l_foot",
+    "r_foot"
+  ],
+  "physics_cols": [
+    "static_mass_kg",
+    "f_dyn_N",
+    "m_eff_kg",
+    "lever_arm_m",
+    "tau_dyn_Nm",
+    "p_mech_W",
+    "p_palm_kPa",
+    "trunk_deg"
+  ],
+  "pos_mu": [
+    -0.0006776246591471136,
+    -0.1592329442501068,
+    0.1940205842256546
+  ],
+  "pos_std": [
+    0.1524132341146469,
+    0.5003418326377869,
+    0.2082948088645935
+  ],
+  "phys_mu": [
+    13.134453773498535,
+    128.86534118652344,
+    13.13611888885498,
+    0.499702513217926,
+    66.59260559082031,
+    5.554008960723877,
+    7.159184455871582,
+    24.420787811279297
+  ],
+  "phys_std": [
+    3.893918514251709,
+    38.39061737060547,
+    3.9134180545806885,
+    0.21572041511535645,
+    39.802486419677734,
+    8.21978759765625,
+    2.1328132152557373,
+    15.6650390625
+  ],
+  "risk_labels": {
+    "0": "Safe",
+    "1": "Warning",
+    "2": "High Risk"
+  },
+  "train_workers": [
+    "W01",
+    "W02",
+    "W03"
+  ],
+  "test_workers": [
+    "W04"
+  ],
+  "train_windows": 112,
+  "test_windows": 26,
+  "test_accuracy": 0.9987,
+  "test_macro_f1": 0.9974,
+  "test_score_mae": 5.203,
+  "test_confusion": [
+    [
+      646,
+      0,
+      0
+    ],
+    [
+      1,
+      114,
+      0
+    ],
+    [
+      0,
+      0,
+      0
+    ]
+  ],
+  "evaluated_frames": 761
+}

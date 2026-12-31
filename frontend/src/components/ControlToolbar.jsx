@@ -1,5 +1,6 @@
 import React, { useRef } from 'react';
 import { SAMPLE_OPTIONS } from '../utils/api';
+import { MATERIAL_PRESETS, computeDensityVolume } from '../utils/physics';
 
 export default function ControlToolbar({
   mode,
@@ -27,6 +28,13 @@ export default function ControlToolbar({
   const kinectSamples = SAMPLE_OPTIONS.filter((s) => s.kind === 'kinect');
   const rgbSamples = SAMPLE_OPTIONS.filter((s) => s.kind === 'rgb');
 
+  const dv = computeDensityVolume({
+    rho: params.rho,
+    L: params.boxL,
+    W: params.boxW,
+    H: params.boxH,
+  });
+
   const handleFilePick = (e) => {
     const file = e.target.files?.[0];
     if (file) {
@@ -35,8 +43,33 @@ export default function ControlToolbar({
     }
   };
 
+  const handleMaterialChange = (materialId) => {
+    const mat = MATERIAL_PRESETS.find((m) => m.id === materialId);
+    if (!mat) return;
+    const nextDv = computeDensityVolume(mat);
+    onParamChange('materialId', mat.id);
+    onParamChange('rho', mat.rho);
+    onParamChange('boxL', mat.L);
+    onParamChange('boxW', mat.W);
+    onParamChange('boxH', mat.H);
+    onParamChange('weightKg', Number(nextDv.massKg.toFixed(2)));
+  };
+
+  const handleDimOrRhoChange = (key, val) => {
+    const safe = Math.max(0, parseFloat(val) || 0);
+    const next = {
+      rho: key === 'rho' ? safe : params.rho,
+      L: key === 'boxL' ? safe : params.boxL,
+      W: key === 'boxW' ? safe : params.boxW,
+      H: key === 'boxH' ? safe : params.boxH,
+    };
+    const nextDv = computeDensityVolume(next);
+    onParamChange(key, safe);
+    onParamChange('weightKg', Number(nextDv.massKg.toFixed(2)));
+  };
+
   return (
-    <section className="toolbar" aria-label="Session controls">
+    <section className="toolbar" aria-label="Session and physical parameters">
       <div className="toolbar-row">
         <div className="segmented" role="group" aria-label="Monitor mode">
           <button
@@ -58,13 +91,13 @@ export default function ControlToolbar({
         {mode === 'replay' ? (
           <div className="control-group">
             <label className="field-inline">
-              <span>Recording</span>
+              <span>Source</span>
               <select
                 value={sampleId}
                 onChange={(e) => onSampleChange(e.target.value)}
                 aria-label="Select recording"
               >
-                <optgroup label="CCTV Weight-Aware Replay · ST-GCN v5">
+                <optgroup label="CCTV Weight-Aware Replay · ST-GCN v5 + Physics">
                   {replay15Samples.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.label}
@@ -111,7 +144,7 @@ export default function ControlToolbar({
                 checked={experimentalRgb}
                 onChange={(e) => onExperimentalChange(e.target.checked)}
               />
-              <span>Experimental RGB ST-GCN</span>
+              <span>Exp. RGB v4</span>
             </label>
 
             <button
@@ -149,36 +182,127 @@ export default function ControlToolbar({
           </div>
         )}
 
-        <div className="control-group weight-params">
-          <div className="weight-presets" role="group" aria-label="Quick weight presets">
-            {[0, 5, 10, 15, 20, 25].map((preset) => (
-              <button
-                key={preset}
-                type="button"
-                className={`preset-pill ${Math.abs(params.weightKg - preset) < 0.05 ? 'active' : ''}`}
-                onClick={() => onParamChange('weightKg', preset)}
-                title={preset === 0 ? 'Unloaded (0 kg)' : `Set load to ${preset} kg`}
-              >
-                {preset}kg
-              </button>
-            ))}
+        <div className="control-group right-group">
+          <div className="segmented mini" role="group" aria-label="Load specification mode">
+            <button
+              type="button"
+              className={`seg-btn ${params.massInputMode === 'direct' ? 'active' : ''}`}
+              onClick={() => onParamChange('massInputMode', 'direct')}
+            >
+              Direct Mass (m)
+            </button>
+            <button
+              type="button"
+              className={`seg-btn ${params.massInputMode === 'density' ? 'active' : ''}`}
+              onClick={() => onParamChange('massInputMode', 'density')}
+            >
+              Density &times; Volume (&rho;&middot;V)
+            </button>
           </div>
-          <label className="field-inline compact">
-            <span>Load (kg)</span>
-            <input
-              type="number"
-              min="0"
-              max="50"
-              step="0.5"
-              value={params.weightKg}
-              onChange={(e) =>
-                onParamChange('weightKg', Math.max(0, parseFloat(e.target.value) || 0))
-              }
-            />
-          </label>
+        </div>
+      </div>
+
+      {/* Row 2: Mechanical & Task Load Specification */}
+      <div className="toolbar-row physics-param-row">
+        {params.massInputMode === 'direct' ? (
+          <div className="control-group">
+            <span className="strip-cap">Factor 1 · Static Mass</span>
+            <div className="weight-presets" role="group" aria-label="Quick weight presets">
+              {[0, 5, 7.5, 10, 12, 15, 18, 20, 25].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  className={`preset-pill ${Math.abs(params.weightKg - preset) < 0.05 ? 'active' : ''}`}
+                  onClick={() => onParamChange('weightKg', preset)}
+                >
+                  {preset}kg
+                </button>
+              ))}
+            </div>
+            <label className="field-inline compact">
+              <span>m (kg)</span>
+              <input
+                type="number"
+                min="0"
+                max="50"
+                step="0.5"
+                value={params.weightKg}
+                onChange={(e) =>
+                  onParamChange('weightKg', Math.max(0, parseFloat(e.target.value) || 0))
+                }
+              />
+            </label>
+          </div>
+        ) : (
+          <div className="control-group">
+            <span className="strip-cap">Factor 1 · m = &rho;&middot;L&middot;W&middot;H</span>
+            <label className="field-inline">
+              <span>SKU</span>
+              <select
+                value={params.materialId}
+                onChange={(e) => handleMaterialChange(e.target.value)}
+              >
+                {MATERIAL_PRESETS.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field-inline compact">
+              <span>&rho; (kg/m&sup3;)</span>
+              <input
+                type="number"
+                min="0"
+                max="3000"
+                step="10"
+                value={params.rho}
+                onChange={(e) => handleDimOrRhoChange('rho', e.target.value)}
+              />
+            </label>
+            <label className="field-inline tiny">
+              <span>L</span>
+              <input
+                type="number"
+                min="0"
+                max="2"
+                step="0.01"
+                value={params.boxL}
+                onChange={(e) => handleDimOrRhoChange('boxL', e.target.value)}
+              />
+            </label>
+            <label className="field-inline tiny">
+              <span>W</span>
+              <input
+                type="number"
+                min="0"
+                max="2"
+                step="0.01"
+                value={params.boxW}
+                onChange={(e) => handleDimOrRhoChange('boxW', e.target.value)}
+              />
+            </label>
+            <label className="field-inline tiny">
+              <span>H (m)</span>
+              <input
+                type="number"
+                min="0"
+                max="2"
+                step="0.01"
+                value={params.boxH}
+                onChange={(e) => handleDimOrRhoChange('boxH', e.target.value)}
+              />
+            </label>
+            <span className="derived-mass mono">
+              V={dv.volumeM3.toFixed(4)}m&sup3; &rarr; m={dv.massKg.toFixed(2)}kg ({dv.wStaticN.toFixed(1)}N, P<sub>base</sub>={dv.pBasePa.toFixed(0)}Pa)
+            </span>
+          </div>
+        )}
+
+        <div className="control-group right-group">
           <label
             className="check-inline"
-            title="Apply configured load weight only while lifting posture is detected (0 kg while Idle)"
+            title="Apply configured load mass only while lifting posture is detected (0 kg while upright/Idle)"
           >
             <input
               type="checkbox"
@@ -220,11 +344,11 @@ export default function ControlToolbar({
           <span className="meta-right">
             Domain:{' '}
             {recording.kind === 'replay15'
-              ? '15-pt Weight-Aware (ST-GCN v5)'
+              ? '15-pt CCTV Physics + ST-GCN v5'
               : recording.kind === 'kinect'
               ? 'Kinect 25-pt (UW-IOM)'
               : 'RGB 33-pt (MediaPipe)'}{' '}
-            · {recording.n_samples} frames · {recording.scored} AI scored
+            &middot; {recording.n_samples} frames &middot; {recording.scored} scored
           </span>
         )}
       </div>

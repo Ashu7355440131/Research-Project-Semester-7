@@ -234,6 +234,14 @@ export async function fetchRawAudit() {
   }
 }
 
+export async function fetchPhysicsStats() {
+  try {
+    return await fetchJsonStrict('/api/physics-stats');
+  } catch {
+    return fetchJsonStrict('/offline/ergolift_physics_stats.json');
+  }
+}
+
 export async function fetchSampleRecording(sampleId, experimental = false, opts = {}) {
   try {
     const q = new URLSearchParams({
@@ -243,6 +251,12 @@ export async function fetchSampleRecording(sampleId, experimental = false, opts 
     if (opts.weightKg != null && Number.isFinite(opts.weightKg)) q.set('weight_kg', String(opts.weightKg));
     if (opts.liftsPerMin != null && Number.isFinite(opts.liftsPerMin)) q.set('lpm', String(opts.liftsPerMin));
     if (opts.gripQuality != null && Number.isFinite(opts.gripQuality)) q.set('grip', String(opts.gripQuality));
+    if (opts.rho != null && opts.L != null && opts.W != null && opts.H != null) {
+      q.set('rho', String(opts.rho));
+      q.set('L', String(opts.L));
+      q.set('W', String(opts.W));
+      q.set('H', String(opts.H));
+    }
     const data = await fetchJsonStrict(`/api/sample?${q.toString()}`);
     return { data, source: 'live-backend' };
   } catch {

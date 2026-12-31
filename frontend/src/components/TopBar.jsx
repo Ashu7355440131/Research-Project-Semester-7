@@ -6,8 +6,8 @@ export default function TopBar({ activeView, onViewChange, backendLive, modelMet
       <div className="topbar-left">
         <div className="brand-mark" aria-hidden="true">EL</div>
         <div className="brand-copy">
-          <span className="brand-title">ErgoLift Workbench</span>
-          <span className="brand-sub">15-Joint Weight-Aware Monitor · ST-GCN v5 + v4 (Epoch {modelMeta?.best_epoch ?? 7})</span>
+          <span className="brand-title">ErgoLift Instrumentation</span>
+          <span className="brand-sub">15-Joint Biomechanics &amp; Part II Physics Console &middot; Casual ST-GCN</span>
         </div>
       </div>
 

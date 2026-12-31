@@ -1,3 +1,5 @@
+import { createCausalKinematicsState, stepCausalPhysicsFrame } from './physics';
+
 export const JOINTS_15 = [
   'nose',
   'l_shoulder',
@@ -120,6 +122,9 @@ export function computeErgonomics({
   gripQuality = 0.95,
   prevWristMid = null,
   dtSec = 0.1,
+  timeSec = null,
+  pBasePa = 0,
+  physicsState = null,
   strictFullBody = true,
   autoWeightOnLift = false,
 }) {
@@ -216,13 +221,30 @@ export function computeErgonomics({
     loadOk: li <= 1.0,
   };
 
+  let physics = null;
+  if (physicsState) {
+    const tVal = timeSec != null ? timeSec : (physicsState.lastTimeSec != null ? physicsState.lastTimeSec + dtSec : 0);
+    physics = stepCausalPhysicsFrame(physicsState, {
+      pts15,
+      yUp,
+      timeSec: tVal,
+      massKg: W,
+      trunkDeg: trunk,
+      pBasePa,
+      lowerBodyVisible,
+      isValid,
+    });
+  }
+
   return {
     isValid,
+    lowerBodyVisible,
     risk,
     alert,
     li,
     rwl,
     weight: W,
+    configuredWeight: configuredW,
     rebaAdj,
     trunk,
     knee,
@@ -234,19 +256,20 @@ export function computeErgonomics({
     phase,
     checks,
     midWr,
+    midHp,
+    physics,
   };
 }
 
 /**
- * Precomputes the full replay frame-by-frame biomechanical & NIOSH timeline
- * for a loaded recording (Kinect or RGB), combining real ST-GCN v4 outputs with
- * weight-aware 15-joint kinematics.
+ * Precomputes the full replay frame-by-frame biomechanical & NIOSH & Part II physics timeline.
  */
-export function computeSeriesMetrics(recording, { weightKg, liftsPerMin, gripQuality }) {
+export function computeSeriesMetrics(recording, { weightKg, liftsPerMin, gripQuality, pBasePa = 0 }) {
   if (!recording || !recording.times?.length) return [];
   const isYUp = recording.kind === 'kinect' || recording.kind === 'replay15';
   const isReplay15 = recording.kind === 'replay15';
   const worldSource = recording.world_joints || recording.joints;
+  const physState = createCausalKinematicsState();
   let prevWristMid = null;
   let prevTime = null;
 
@@ -255,6 +278,7 @@ export function computeSeriesMetrics(recording, { weightKg, liftsPerMin, gripQua
     const rawVis = recording.visibility[i];
     const { pts, vis } = extract15FromSource(rawJoints, rawVis, recording.kind);
     const dt = prevTime != null ? Math.max(0.02, t - prevTime) : 0.1;
+    const recValid = isReplay15 ? recording.valid?.[i] !== false : undefined;
     const ergo = computeErgonomics({
       pts15: pts,
       vis15: vis,
@@ -264,9 +288,12 @@ export function computeSeriesMetrics(recording, { weightKg, liftsPerMin, gripQua
       gripQuality,
       prevWristMid,
       dtSec: dt,
+      timeSec: t,
+      pBasePa,
+      physicsState: physState,
     });
-    const recValid = isReplay15 ? recording.valid?.[i] !== false : ergo.isValid;
-    if (recValid) {
+    const isValid = recValid !== undefined ? recValid : ergo.isValid;
+    if (isValid) {
       prevWristMid = ergo.midWr;
       prevTime = t;
     }
@@ -279,6 +306,10 @@ export function computeSeriesMetrics(recording, { weightKg, liftsPerMin, gripQua
     const v5Probs = recording.v5_probs?.[i] ?? null;
     const truth = recording.truth?.[i] ?? null;
     const backendGeom = recording.geometry?.[i] ?? null;
+    const physSer = recording.physics_series;
+    const physAiScore = physSer?.ai_score?.[i] ?? null;
+    const physAiBand = physSer?.ai_band?.[i] ?? null;
+    const physAiProbs = physSer?.ai_probs?.[i] ?? null;
 
     // Preserve authoritative backend geometry for replay15 or RGB without world landmarks
     const trunk = (isReplay15 || (!isYUp && !recording.world_joints)) && backendGeom?.trunk != null ? backendGeom.trunk : ergo.trunk;
@@ -289,7 +320,6 @@ export function computeSeriesMetrics(recording, { weightKg, liftsPerMin, gripQua
     // Use backend-computed NIOSH benchmark when replay15 parameters match
     const useBackendBench = isReplay15 && Math.abs((recording.weight_kg ?? weightKg) - weightKg) < 0.05 && liftsPerMin === 2 && Math.abs(gripQuality - 0.95) < 0.01;
     const phase = isReplay15 && recording.phases?.[i] ? recording.phases[i] : ergo.phase;
-    const isValid = recValid;
     const li = !isValid ? 0 : (useBackendBench && recording.bench_li?.[i] != null ? recording.bench_li[i] : ergo.li);
     const rwl = !isValid ? 0 : (useBackendBench && recording.bench_rwl?.[i] != null ? recording.bench_rwl[i] : ergo.rwl);
     const risk = !isValid
@@ -320,6 +350,9 @@ export function computeSeriesMetrics(recording, { weightKg, liftsPerMin, gripQua
       v5Li,
       v5Risk,
       v5Probs,
+      physAiScore,
+      physAiBand,
+      physAiProbs,
       truth,
     };
   });
@@ -328,59 +361,55 @@ export function computeSeriesMetrics(recording, { weightKg, liftsPerMin, gripQua
 export function exportTimelineCsv(recording, series, params) {
   const header = [
     'time_s',
+    'compact_physics_risk',
+    'compact_physics_band',
+    'physics_ai_score',
+    'physics_ai_band',
     'niosh_risk',
     'niosh_li',
     'safe_rwl_kg',
     'load_kg',
-    'lifts_per_min',
-    'grip_cm',
+    'm_eff_kg',
+    'f_dyn_N',
+    'lever_arm_r_m',
+    'tau_dyn_Nm',
+    'p_mech_W',
+    'p_palm_kPa',
     'v5_ai_risk',
     'v5_ai_li',
     'stgcn_v4_reba',
-    'stgcn_v4_band',
-    'stgcn_v4_p_medium',
     'published_reba',
-    'reba_load_shock_adj',
     'trunk_deg',
     'knee_flexion_deg',
     'torso_twist_deg',
-    'elbow_deg',
-    'horizontal_reach_cm',
-    'vertical_height_cm',
     'lift_phase',
-    'domain',
   ].join(',');
 
-  const domain =
-    recording.kind === 'replay15'
-      ? 'Replay15_WeightAware_V5'
-      : recording.kind === 'rgb'
-      ? 'RGB_MediaPipe'
-      : 'Kinect_UW_IOM';
   const rows = series.map((m) =>
     [
       m.t.toFixed(2),
+      m.physics ? m.physics.compactScore.toFixed(2) : '',
+      m.physics?.compactBand ?? '',
+      m.physAiScore != null ? m.physAiScore.toFixed(2) : '',
+      m.physAiBand ?? '',
       m.risk,
       m.li.toFixed(3),
       m.rwl.toFixed(2),
       params.weightKg,
-      params.liftsPerMin,
-      params.gripQuality,
+      m.physics ? m.physics.mEffKg.toFixed(2) : '',
+      m.physics ? m.physics.fDynN.toFixed(2) : '',
+      m.physics ? m.physics.rM.toFixed(3) : '',
+      m.physics ? m.physics.tauDynNm.toFixed(2) : '',
+      m.physics ? m.physics.pMechW.toFixed(2) : '',
+      m.physics ? m.physics.pPalmKpa.toFixed(2) : '',
       m.v5Risk ?? '',
       m.v5Li != null ? m.v5Li.toFixed(2) : '',
       m.stgcnScore != null ? m.stgcnScore.toFixed(3) : '',
-      m.stgcnBand ?? '',
-      m.stgcnProb != null ? m.stgcnProb.toFixed(4) : '',
       m.truth != null ? m.truth : '',
-      m.rebaAdj,
       m.trunk.toFixed(1),
       m.knee.toFixed(1),
       m.twist.toFixed(1),
-      m.elbow.toFixed(1),
-      m.H.toFixed(1),
-      m.V.toFixed(1),
       m.phase,
-      domain,
     ].join(',')
   );
 
