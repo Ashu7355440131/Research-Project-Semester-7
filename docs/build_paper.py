@@ -564,8 +564,7 @@ def build_html() -> str:
         Physics-Informed, Weight-Aware, and Autonomous Vision-Based Ergonomic Risk Assessment Using Strictly Causal ST-GCN
       </div>
 
-      <div class="doc-kind">Research Paper</div>
-      <div class="doc-meta">Academic Year 2023–2027 &middot; December 2026</div>
+      <div class="doc-meta" style="font-size: 11.5pt; font-weight: 600;">Academic Year 2023–2027 &middot; Semester 7</div>
 
       <div class="degree-block">
         <div class="deg-title">Bachelor of Technology</div>
@@ -1034,8 +1033,7 @@ def write_latex_source() -> Path:
 {{\normalsize Department of Computer Science and Engineering}}\\[28pt]
 {{\LARGE\bfseries ErgoLift: Enhancing Risk Score via\\Mechanical and Physics-Based Factors}}\\[10pt]
 {{\itshape\large Physics-Informed, Weight-Aware, and Autonomous Vision-Based Ergonomic Risk Assessment Using Strictly Causal ST-GCN}}\\[24pt]
-{{\Large\bfseries Research Paper}}\\[4pt]
-{{\normalsize Academic Year 2023--2027 $\cdot$ December 2026}}\\[24pt]
+{{\normalsize\bfseries Academic Year 2023--2027 $\cdot$ Semester 7}}\\[24pt]
 {{\large\bfseries Bachelor of Technology}}\\[4pt]
 in\\[4pt]
 {{\large\bfseries COMPUTER SCIENCE AND ENGINEERING}}\\[22pt]
