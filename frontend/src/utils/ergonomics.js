@@ -128,9 +128,11 @@ export function computeErgonomics({
   strictFullBody = true,
   autoWeightOnLift = false,
 }) {
-  const gateIndices = strictFullBody ? ESSENTIAL_15 : CORE_UPPER_15;
-  const minVis = Math.min(...gateIndices.map((i) => vis15[i] ?? 1));
-  const isValid = minVis >= 0.5;
+  const shouldersOk = Math.min(vis15[1] ?? 1, vis15[2] ?? 1) >= 0.45;
+  const wrVisMax = Math.max(vis15[5] ?? 1, vis15[6] ?? 1);
+  const hipsVisible = Math.min(vis15[7] ?? 1, vis15[8] ?? 1) >= 0.45;
+  const minVis = Math.min(...ESSENTIAL_15.map((i) => vis15[i] ?? 1));
+  const isValid = strictFullBody ? minVis >= 0.5 : (shouldersOk && wrVisMax >= 0.35);
   const lowerBodyVisible = Math.min(...[9, 10, 11, 12].map((i) => vis15[i] ?? 1)) >= 0.5;
 
   const mid = (a, b) => ({
@@ -140,8 +142,15 @@ export function computeErgonomics({
   });
 
   const midSh = mid(pts15[1], pts15[2]);
-  const midHp = mid(pts15[7], pts15[8]);
-  const midWr = mid(pts15[5], pts15[6]);
+  const midHp = hipsVisible
+    ? mid(pts15[7], pts15[8])
+    : { x: midSh.x, y: midSh.y + (yUp ? -0.52 : 0.52), z: midSh.z };
+  const midWr =
+    (vis15[5] ?? 1) >= 0.35 && (vis15[6] ?? 1) >= 0.35
+      ? mid(pts15[5], pts15[6])
+      : (vis15[5] ?? 0) >= (vis15[6] ?? 0)
+      ? pts15[5]
+      : pts15[6];
   const midAn = lowerBodyVisible ? mid(pts15[11], pts15[12]) : midHp;
 
   const upVec = yUp ? [0, 1, 0] : [0, -1, 0];
