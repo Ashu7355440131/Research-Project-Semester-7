@@ -1,0 +1,4 @@
+experiment,protocol,risk_accuracy_pct,REBA_MAE,macro_F1_3
+ST-GCN risk head,fixed historical test participants,69.65823839955543,0.6407313213322333,0.45974121850682853
+ST-GCN regressed REBA bands,fixed historical test participants,68.33842734092804,0.6407313213322333,0.4462082735240321
+XGBoost pose features,5-fold subject-grouped out-of-fold,71.60946251936599,0.6993616819381714,0.44609937905107716

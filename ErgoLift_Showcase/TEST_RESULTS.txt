@@ -1,0 +1,8 @@
+Verified in local Python runtime:
+- Original Colab checkpoint loads with strict architecture match.
+- Four included Kinect test recordings produce predictions on all included resampled frames.
+- P06 inference reproduces the stored Colab predictions within 0.0001 numerical tolerance.
+- Included RGB pose files parse, show full detection coverage, and withhold predictions when required joints are occluded.
+- HTML/CSS/JS assets served; JavaScript syntax checked; HTTP metrics, Kinect and RGB sample endpoints, uploaded NPZ, and partial video requests passed.
+- New raw video upload requires MediaPipe and an official task model; live extraction not executed in this environment (MediaPipe not installed).
+- Browser rendering was not independently visually tested.
