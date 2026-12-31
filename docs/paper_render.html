@@ -274,6 +274,17 @@
       height: auto;
       display: block;
     }
+    .fig-pair {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8pt;
+      align-items: start;
+      width: 100%;
+    }
+    .fig-pair .screenshot-frame {
+      max-width: 100%;
+      width: 100%;
+    }
     .katex { font-size: 1em; }
     .ref-list {
       font-size: 9.2pt;
@@ -912,16 +923,85 @@
   </figure>
 
   <h2 class="sec">1.12 &nbsp; Causal Physics-Informed ST-GCN and Instrumentation Console</h2>
-  <p>To enable learned neural risk scoring directly on causal streaming sequences, we trained <code>CausalPhysicsSTGCN</code> (<code>ergolift_physics_stgcn.pt</code>) using a normalized $15$-joint anatomical graph adjacency $A_{\text{norm}}$ augmented with learnable symmetric edge gating $A_{\text{adapt}} = A_{\text{norm}}\odot(1 + 0.5\tanh(\frac{1}{2}(E + E^T)))$. Three spatial-temporal blocks ($6 \to 32 \to 64 \to 64$) apply <strong>strict causal left-padding</strong> ($k_t - 1 = 4$, zero right-padding) over temporal convolutions with kernel size $k_t = 5$, LayerNorm, and residual GELU paths. Soft spatial joint attention pools joint embeddings to $64$ dimensions and concatenates them with a $32$-dim GELU projection of the $8$ causal physics channels:</p>
+  <p>To enable learned neural risk scoring directly on causal streaming sequences, we trained <code>CausalPhysicsSTGCN</code> (<code>ergolift_physics_stgcn.pt</code>) using a normalized $15$-joint anatomical graph adjacency $A_{\text{norm}}$ augmented with learnable symmetric edge gating $A_{\text{adapt}} = A_{\text{norm}}\odot(1 + 0.5\tanh(\frac{1}{2}(E + E^T)))$. Three spatial-temporal blocks ($6 \to 32 \to 64 \to 64$) apply <strong>strict causal left-padding</strong> ($k_t - 1 = 4$, zero right-padding) over temporal convolutions with kernel size $k_t = 5$, LayerNorm, and residual GELU paths. Soft spatial joint attention pools joint embeddings to $64$ dimensions and concatenates them with a $32$-dim GELU projection (<code>phys_skip</code>) of the $8$ causal physics channels:</p>
   <div class="eq-row"><div class="eq-math">$$\mathbf{f}_{\text{phys}}(t) = \big[\, m,\; F_{\text{dyn}},\; m_{\text{eff}},\; r,\; \tau_{\text{dyn}},\; P_{\text{mech}},\; P_{\text{palm}},\; \theta_{\text{trunk}} \,\big]^T \in \mathbb{R}^8$$</div><div class="eq-num">(22)</div></div>
-  <p>Training was conducted exclusively on workers <code>W01–W03</code> ($32$-frame windows, stride $4$) and evaluated strictly zero-overlap on held-out unseen worker <code>W04</code> under a joint loss combining inverse-frequency class-weighted Cross-Entropy on <code>Risk Band(t)</code> and Smooth $L_1$ regression on <code>Risk(t)</code>. In parallel, a unified Python HTTP + React biomechanics instrumentation workbench exposes three load specification modes (<em>Auto-Detect Vision $\rho\cdot V$</em>, <em>Density $\times$ Volume</em>, and <em>Direct Mass</em>), live lever-arm $r$ and $F_{\text{dyn}}$ overlays, Eq. (16) six-term contribution telemetry, and strict full-body vs. relaxed desk-proximity hip fallback.</p>
+  <p>Training was conducted exclusively on workers <code>W01–W03</code> ($32$-frame windows, stride $4$, $112$ windows) and evaluated strictly zero-overlap on held-out unseen worker <code>W04</code> ($26$ windows, stride $8$) under a joint loss combining inverse-frequency class-weighted Cross-Entropy on <code>Risk Band(t)</code> and Smooth $L_1$ regression ($0.14\cdot\mathcal{L}_{\text{Smooth}L_1},\, \beta=2.0$) on <code>Risk(t)</code> over $80$ cosine-annealed epochs.</p>
 
-  <h2 class="sec">1.13 &nbsp; Experimental Verification and Auto-Detect Vision Results</h2>
-  <h3 class="subsec">1.13.1 &nbsp; Held-Out Unseen Worker (<code>W04</code>) Evaluation of <code>CausalPhysicsSTGCN</code></h3>
-  <p>Table 9 reports the measured participant-independent test evaluation of <code>ergolift_physics_stgcn.pt</code> on all 761 valid $10\text{ Hz}$ frames of unseen worker <code>W04</code> (<code>VID_05</code> unloaded walking and <code>VID_06</code> $11\text{ kg}$ occluded lifting). Across all evaluated test frames, the causal model achieved <strong>99.87%</strong> risk-band accuracy, <strong>0.9974</strong> observed-class macro-F1 (recognizing $646/646$ Safe frames and $114/115$ Warning frames; $0$ High Risk ground-truth frames exist in <code>W04</code>), and a Compact Risk Score Mean Absolute Error of <strong>5.20 / 100</strong>.</p>
+  <h3 class="subsec">1.12.1 &nbsp; ErgoLift Workbench Features and Live Instrumentation Architecture</h3>
+  <p>To translate the mathematical formulations into an actionable industrial safety console, we built a full-stack Python HTTP + React biomechanics workbench (Figures 4–7). The platform integrates five core operational capabilities:</p>
+  <ol>
+    <li><strong>Dual Capture Modes (Live Webcam &amp; 10 Hz CCTV Replay):</strong> Supports both real-time monocular webcam tracking (Figure 4) with a live <code>PyTorch ST-GCN Backend</code> status badge and synchronized $10\text{ Hz}$ multi-camera CCTV playback (<code>VID_01</code>–<code>VID_06</code>, Figure 5) featuring interactive frame scrubbing and playback speed control ($1\times$).</li>
+    <li><strong>Three-Tier Load Acquisition Without Predefined Inputs:</strong> Operators can switch seamlessly between <em>Auto-Detect (Vision $\rho\cdot V$)</em>—which scans hands and object bounding boxes with zero preset mass and exposes an unlabeled cardboard density selector ($250\text{–}1200\text{ kg/m}^3$)—manual <em>Density $\times$ Volume ($\rho\cdot V$)</em>, and <em>Direct Mass ($m$)</em>.</li>
+    <li><strong>Factors 1–5 Real-Time Telemetry &amp; Eq. (16) Attribution:</strong> The side instrumentation console renders instantaneous physical quantities in SI units (Figures 4a–4b): lumbar torque $\tau_{\text{dyn}}$ ($/150\text{ N}\cdot\text{m}$), dynamic load $F_{\text{dyn}}$ ($/226\text{ N}$), lifting power $P_{\text{mech}}$ ($/250\text{ W}$), palm pressure $P_{\text{palm}}$ ($/15\text{ kPa}$), trunk lean $\theta_{\text{trunk}}$ ($/60^\circ$), static mass/volume/base pressure, wrist vertical velocity $v_y$ and acceleration $a_y$, horizontal lever arm $r$ with opposing muscle tension $F_m$, mechanical energies $E_p/E_k$, and phase/knee/twist kinematics. Dedicated tabs inspect six-term Eq. (16) score attribution and NIOSH/ST-GCN cross-checks.</li>
+    <li><strong>Interactive Time-Series Telemetry &amp; Violation Alerting:</strong> In replay mode (Figure 5), dual synchronized curves overlay analytical <code>Compact Risk(t)</code> against neural <code>Causal Physics ST-GCN</code> predictions alongside switchable <code>Torque &amp; Eff. Mass</code> and <code>NIOSH &amp; ST-GCN</code> panels, while a timestamped alert stream logs <code>Stoop Lift Violation</code>, <code>NIOSH LI Exceeded</code>, and <code>Occluded</code> suppression events.</li>
+    <li><strong>Ideal Squat Posture Safety Constraints &amp; Strict Visibility Gate:</strong> Live <code>PASS</code>/<code>FAIL</code> constraint cards evaluate trunk angle ($&lt;35^\circ$), knee flexion (avoiding straight-leg stoop under load), L5/S1 torque ($\le 150\text{ N}\cdot\text{m}$), and palm stress ($\le 15\text{ kPa}$). When essential lower-body joints exit camera view under <code>Strict Full-Body (Vis >= 0.5)</code> (Figure 4a), the system asserts an <code>OCCLUDED</code> state to prevent false posture alerts.</li>
+  </ol>
+
+  <figure>
+    <div class="fig-pair">
+      <div class="screenshot-frame"><img src="file:///C:/Users/ashut/Downloads/ErgoLift_Web_Showcase/docs/assets/ui_live_top.jpg" alt="Live Webcam top controls, vision scanning, and Factors 1-5 telemetry"/></div>
+      <div class="screenshot-frame"><img src="file:///C:/Users/ashut/Downloads/ErgoLift_Web_Showcase/docs/assets/ui_live_constraints.jpg" alt="Lower Factors 1-5 readout, mechanical alerts, and Ideal Squat constraints"/></div>
+    </div>
+    <figcaption>Figure 4: Real-time <em>Live Webcam</em> instrumentation interface operating in <code>Auto-Detect (Vision ρ·V)</code> mode. Left: top control bar with load-mode switcher, unlabeled material selector ($\rho=400\text{ kg/m}^3$), live $15$-joint overlay, strict occlusion gate (<code>OCCLUDED</code> when hips/knees leave desk frame), and primary SI telemetry gauges. Right: complete Factor 1–5 rows (mass, base pressure, $v_y/a_y$, lever arm $r$ &amp; muscle force $F_m$, $E_p/E_k$), mechanical benchmark alerts, and real-time <code>PASS</code> Ideal Squat posture safety constraint checks.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="screenshot-frame" style="max-width: 88%;"><img src="file:///C:/Users/ashut/Downloads/ErgoLift_Web_Showcase/docs/assets/ui_cctv_replay.jpg" alt="CCTV Replay dual time-series telemetry and violation alerts"/></div>
+    <figcaption>Figure 5: <em>CCTV Replay</em> workspace (<code>VID_02</code>, $15.00\text{ kg}$, $10\text{ Hz}$) illustrating tight alignment between the analytical <code>Compact Risk(t)</code> trajectory (solid curve) and the causal neural <code>Causal Physics ST-GCN</code> prediction (dashed curve) across two repeated stoop-lift cycles peaking above the $65$ High-Risk cutoff, synchronized with live SI factors, Ideal Squat constraints, and timestamped <code>Stoop Lift Violation</code> / <code>NIOSH LI Exceeded</code> alerts.</figcaption>
+  </figure>
+
+  <h2 class="sec">1.13 &nbsp; Experimental Verification, Accuracy Escalation (69.66% to 99.87%), and Auto-Detect Vision Results</h2>
+  <h3 class="subsec">1.13.1 &nbsp; Baseline Limitations (69.66%) vs. Physics-Informed Escalation to 99.87%</h3>
+  <p>A central empirical finding of this project is the dramatic jump in held-out worker generalization from <strong>$69.66\%$</strong> (Part I posture-only ST-GCN on Kinect, Figure 6) to <strong>$99.87\%$</strong> (Part II <code>CausalPhysicsSTGCN</code> on unseen worker <code>W04</code>, Figure 7). Examining the integrated <em>Model &amp; Validation</em> dashboard explains both why purely kinematic models plateau near $70\%$ and exactly how Part II achieves $99.87\%$ without data leakage:</p>
+  <ol>
+    <li><strong>Why Posture-Only Models Plateau at $69.66\%$ (Part I Baseline, Figure 6):</strong> Evaluated across $7,198$ held-out frames from $4$ unseen Kinect participants (<code>P06, P09, P17, P18</code>; Epoch 7 checkpoint selected at minimum validation MAE $0.5395$), the 25-joint <code>attention_stgcn_v4.pt</code> risk head achieves $69.66\%$ accuracy ($0.6407$ REBA MAE, $0.4597$ macro-F1), closely matching 5-fold XGBoost ($71.61\%$). The 5-band confusion matrix (Figure 6b) reveals heavy bidirectional leakage between <code>Low</code> and <code>Medium</code> ($728$ Low frames misclassified as Medium; $1,436$ Medium frames misclassified as Low) plus zero training support in <code>REBA 1</code> and <code>REBA 8–15</code>. Without object mass, force dynamics, or moment arms, nearly identical joint angles map inconsistently across risk bands.</li>
+    <li><strong>Mechanism 1 — Explicit 8-Channel Physics Skip Fusion (Eliminating Mass Blindness):</strong> In Part II, Eq. (22) passes $[m, F_{\text{dyn}}, m_{\text{eff}}, r, \tau_{\text{dyn}}, P_{\text{mech}}, P_{\text{palm}}, \theta_{\text{trunk}}]$ through a dedicated $32$-dim GELU residual skip encoder concatenated directly with pooled spatial-temporal graph features. Because ergonomic risk bands in Eq. (16)–(17) depend directly on load kinetics and lever arm equilibrium, physics fusion breaks kinematic symmetry between empty walking (<code>VID_05</code>) and loaded stooping/lifting (<code>VID_02</code>, <code>VID_04</code>, <code>VID_06</code>).</li>
+    <li><strong>Mechanism 2 — Stage 1–2 Denoising, Continuity Splitting, and Root-Centering:</strong> Dropping $26$ failed NaN detections, splitting $2$ gaps $&gt;0.30\text{ s}$ into $8$ continuous $10\text{ Hz}$ spans ($891$ total / $861$ valid frames), applying zero-lag Savitzky–Golay ($7,2$) smoothing, subtracting mid-hip root translation across <code>CAM_01–CAM_03</code>, and suppressing $91$ raw ($30$ $10\text{ Hz}$) occluded frames prevents $\Delta t$ jump spikes in $v_y, a_y$ and cleans label boundaries (raising loaded-clip neural consistency from $85.3\%$–$94.2\%$ in <code>v5</code> to $98.7\%$–$100.0\%$ in <code>CausalPhysicsSTGCN</code>, Figure 7a).</li>
+    <li><strong>Mechanism 3 — Edge-Gated Spatial-Temporal Causality &amp; Joint Loss Alignment:</strong> Learnable symmetric adjacency modulation $A_{\text{adapt}}$ adapts bone coupling under load while strictly causal left-padding ($k_t-1=4$) eliminates lookahead. Joint optimization of class-weighted Cross-Entropy and Smooth $L_1$ Compact Score regression ($80$ cosine-annealed epochs, stride-4 dense training windows) sharply aligns the neural decision boundary with Eq. (17) thresholds ($35.0$ and $65.0$).</li>
+  </ol>
+
+  <figure>
+    <div class="fig-pair">
+      <div class="screenshot-frame"><img src="file:///C:/Users/ashut/Downloads/ErgoLift_Web_Showcase/docs/assets/ui_val_kinect.jpg" alt="Part I UW-IOM Kinect held-out accuracy 69.66% and validation trajectory"/></div>
+      <div class="screenshot-frame"><img src="file:///C:/Users/ashut/Downloads/ErgoLift_Web_Showcase/docs/assets/ui_val_participants.jpg" alt="Per-participant splits and 5-band UW-IOM test confusion matrix"/></div>
+    </div>
+    <figcaption>Figure 6: Part I pose-only baseline validation console (<code>UW-IOM</code> Kinect, <code>attention_stgcn_v4.pt</code>). Left: model comparison showing pose-only ST-GCN plateauing at $69.66\%$ held-out accuracy across $7,198$ unseen frames (<code>P06, P09, P17, P18</code>) alongside 5-fold XGBoost ($71.61\%$) and the Epoch 1–15 validation curve (Epoch 7 best checkpoint, MAE $0.5395$). Right: per-participant breakdown (<code>P06</code> $50.89\%$ to <code>P20</code> $87.18\%$) and 5-band confusion matrix highlighting substantial <code>Low</code>/<code>Medium</code> confusion ($728 + 1,436$ errors) and measured dataset scope limitations.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="fig-pair">
+      <div class="screenshot-frame"><img src="file:///C:/Users/ashut/Downloads/ErgoLift_Web_Showcase/docs/assets/ui_val_cctv_physics.jpg" alt="Stage 1-4 raw CCTV audit and Part II 99.87% physics verification cards"/></div>
+      <div class="screenshot-frame"><img src="file:///C:/Users/ashut/Downloads/ErgoLift_Web_Showcase/docs/assets/ui_val_figures.jpg" alt="Per-video physics summary and saved ST-GCN diagnostic figures"/></div>
+    </div>
+    <figcaption>Figure 7: Part II verification console inside <em>Model &amp; Validation</em>. Left: Stage 1–4 multi-camera audit ($2,524$ raw frames $\to 891$ $10\text{ Hz}$ frames, $26$ NaNs removed, $91$ raw / $30$ $10\text{ Hz}$ occluded suppressed, $8$ continuous spans, comparing <code>V5 Match</code> vs. physics verification) and headline <code>CausalPhysicsSTGCN</code> cards reporting <strong>99.87%</strong> held-out <code>W04</code> band accuracy, <strong>5.20</strong> Compact Score MAE, <strong>0.9974</strong> Macro-F1, and $k_t=5,\, \text{L-pad}=4$ causal padding. Right: per-video physics metrics (<code>VID_03</code>–<code>VID_06</code>) and saved baseline checkpoint diagnostic plots (<code>stgcn_confusion.png</code>, <code>stgcn_training.png</code>).</figcaption>
+  </figure>
 
   <table class="booktabs">
-    <caption class="tbl-cap">Table 9: Participant-Independent Held-Out Test Evaluation of <code>CausalPhysicsSTGCN</code> (Unseen Worker <code>W04</code>, $n=761$ Frames)</caption>
+    <caption class="tbl-cap">Table 9: Quantitative Evolution from Part I Pose-Only Baseline to Part II Weight-Aware &amp; Physics-Informed Causal Models</caption>
+    <thead>
+      <tr>
+        <th>Model &amp; Feature Regime</th>
+        <th>Evaluation Split</th>
+        <th class="num">Inputs</th>
+        <th class="num">Band Acc.</th>
+        <th class="num">Macro-F1</th>
+        <th class="num">Score / REBA MAE</th>
+        <th>Key Bottleneck / Contribution</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td>Part I ST-GCN Risk Head (<code>v4</code>)</td><td>UW-IOM ($4$ unseen subjects, $7,198$ fr.)</td><td class="num">25-pt pose only</td><td class="num">69.66%</td><td class="num">0.4597</td><td class="num">0.6407 (REBA)</td><td>No load/torque sensing; <code>Low/Med</code> overlap</td></tr>
+      <tr><td>XGBoost Pose Baseline</td><td>UW-IOM 5-fold grouped</td><td class="num">Pose angles only</td><td class="num">71.61%</td><td class="num">0.4461</td><td class="num">0.6994 (REBA)</td><td>Cannot resolve load-induced lumbar strain</td></tr>
+      <tr><td>Weight-Aware ST-GCN (<code>v5</code>)</td><td>CCTV <code>VID_01</code>–<code>VID_06</code></td><td class="num">15-pt + 8 bio/kg</td><td class="num">85.3–100%</td><td class="num">—</td><td class="num">0.013–0.316 (LI)</td><td>Static mass + RNLE rule alignment</td></tr>
+      <tr><td><strong>CausalPhysicsSTGCN (Part II)</strong></td><td><strong>Unseen <code>W04</code> ($26$ win., $761$ fr.)</strong></td><td class="num"><strong>15-pt + 8 phys.</strong></td><td class="num"><strong>99.87%</strong></td><td class="num"><strong>0.9974</strong></td><td class="num"><strong>5.20 / 100</strong></td><td><strong>Physics skip + causal padding + Eq. (16)</strong></td></tr>
+    </tbody>
+  </table>
+
+  <h3 class="subsec">1.13.2 &nbsp; Held-Out Unseen Worker (<code>W04</code>) Evaluation &amp; Scope Disclosure</h3>
+  <p>Table 10 reports the participant-independent test evaluation of <code>ergolift_physics_stgcn.pt</code> across all 761 valid $10\text{ Hz}$ window-frame slots of unseen worker <code>W04</code> (<code>VID_05</code> unloaded walking and <code>VID_06</code> $11\text{ kg}$ occluded lifting). The model achieves <strong>99.87%</strong> risk-band accuracy and <strong>0.9974</strong> observed-class macro-F1—correctly classifying $646/646$ Safe frames and $114/115$ Warning frames with only a single boundary frame shifted between Warning and Safe—at a Compact Risk Score MAE of <strong>5.20 / 100</strong> (reflecting a mild baseline offset on unloaded walking <code>VID_05</code> [$8.07$ MAE] vs. tight $0.28$ MAE on loaded <code>VID_06</code>). As an important scientific scope note, the $26$ stride-$8$ valid test windows of unseen worker <code>W04</code> contain $0$ unmasked <code>High Risk</code> ground-truth frames; consequently, while <code>High Risk</code> physics tracking is verified at $98.7\%$–$99.5\%$ across loaded clips in <code>W01–W03</code> (Table 7), held-out cross-worker <code>High Risk</code> evaluation remains targeted for future multi-worker heavy-lift benchmarks.</p>
+
+  <table class="booktabs">
+    <caption class="tbl-cap">Table 10: Participant-Independent Held-Out Test Evaluation of <code>CausalPhysicsSTGCN</code> (Unseen Worker <code>W04</code>, $n=761$ Window Frames)</caption>
     <thead>
       <tr><th>Metric / Split Detail</th><th class="num">Measured Value</th><th>Observed Breakdown / Confusion Matrix ($\text{True} \backslash \text{Pred}$)</th></tr>
     </thead>
@@ -933,15 +1013,15 @@
     </tbody>
   </table>
 
-  <h3 class="subsec">1.13.2 &nbsp; Verification of Autonomous Weight Estimation via Auto-Detect Vision</h3>
+  <h3 class="subsec">1.13.3 &nbsp; Verification of Autonomous Weight Estimation via Auto-Detect Vision</h3>
   <p>We verified the live Auto-Detect Vision pipeline across both a captured real-time webcam desktop trial and controlled multi-object test cases using the production <code>visionWeight.js</code> + <code>physics.js</code> modules without any predefined object weights:</p>
   <figure>
     <div class="screenshot-frame"><img src="file:///C:/Users/ashut/Downloads/ErgoLift_Web_Showcase/docs/assets/live_vision_verify.jpg" alt="Live Auto-Detect Vision verification capture"/></div>
-    <figcaption>Figure 4: Live webcam verification capture of the React + MediaPipe instrumentation interface operating in <em>Auto-Detect (Vision $\rho\cdot V$)</em> mode. Without any manual weight input, <code>ObjectDetector</code> identifies <code>Handheld Device (cell phone)</code>, calibrates $3\text{D}$ dimensions ($0.04\times 0.08\times 0.11\text{ m}$, $V=0.0003\text{ m}^3$), multiplies by smartphone bulk density ($\rho=1100\text{ kg/m}^3$), and displays real-time stabilized mass $m=0.77\text{ kg}$ ($0.76\text{ kg}$ instantaneous) with aligned bounding box and $15$-joint overlay. Note also how cropped lower hips at laptop desk distance trigger the strict hip visibility guard (<code>OCCLUDED</code>, $\text{Risk}=0.0$), validating both occlusion safety gating and the need for the upper-body hip fallback implemented for seated desk monitoring.</figcaption>
+    <figcaption>Figure 8: Live webcam verification capture of the React + MediaPipe instrumentation interface operating in <em>Auto-Detect (Vision $\rho\cdot V$)</em> mode. Without any manual weight input, <code>ObjectDetector</code> identifies <code>Handheld Device (cell phone)</code>, calibrates $3\text{D}$ dimensions ($0.04\times 0.08\times 0.11\text{ m}$, $V=0.0003\text{ m}^3$), multiplies by smartphone bulk density ($\rho=1100\text{ kg/m}^3$), and displays real-time stabilized mass $m=0.77\text{ kg}$ ($0.76\text{ kg}$ instantaneous) with aligned bounding box and $15$-joint overlay. Note also how cropped lower hips at laptop desk distance trigger the strict hip visibility guard (<code>OCCLUDED</code>, $\text{Risk}=0.0$), validating both occlusion safety gating and the need for the upper-body hip fallback implemented for seated desk monitoring.</figcaption>
   </figure>
 
   <table class="booktabs">
-    <caption class="tbl-cap">Table 10: Controlled Auto-Detect Vision ($\rho\cdot V$) End-to-End Verification Across Object Classes &amp; Lift Conditions</caption>
+    <caption class="tbl-cap">Table 11: Controlled Auto-Detect Vision ($\rho\cdot V$) End-to-End Verification Across Object Classes &amp; Lift Conditions</caption>
     <thead>
       <tr>
         <th>Verification Scenario</th>
@@ -1030,7 +1110,7 @@
 <text x="276.5" y="153" text-anchor="middle" font-size="6.8" fill="#1e293b">Suitcase (Stoop)</text>
 </g>
 </svg>
-    <figcaption>Figure 5: Auto-Detect Vision verified scaling across unloaded hands, everyday handheld items, and heavy dynamic lifting: estimated object mass $m = \rho \cdot L \cdot W \cdot H$ (left) and corresponding Compact Physics Risk Score with Eq. (17) operational warning ($35$) and high-risk ($65$) cutoffs (right).</figcaption>
+    <figcaption>Figure 9: Auto-Detect Vision verified scaling across unloaded hands, everyday handheld items, and heavy dynamic lifting: estimated object mass $m = \rho \cdot L \cdot W \cdot H$ (left) and corresponding Compact Physics Risk Score with Eq. (17) operational warning ($35$) and high-risk ($65$) cutoffs (right).</figcaption>
   </figure>
 
   <h2 class="sec">1.14 &nbsp; Conclusion and Limitations</h2>
@@ -1044,6 +1124,10 @@
     <li>B. Parsa and A. G. Banerjee, “MTL-ERA: Multi-Task Learning for Ergonomic Risk Assessment,” in <em>Proc. IEEE/CVF WACV</em>, 2021.</li>
     <li>C. Lugaresi et al., “MediaPipe: A Framework for Building Perception Pipelines,” <em>arXiv:1906.08172</em>, 2019 (PoseLandmarker &amp; EfficientDet-Lite0 Tasks Vision).</li>
   </ol>
+
+  <h2 class="sec">Code Availability &amp; Project Repository</h2>
+  <p>The complete source code, Stage 1–4 preprocessing pipeline, trained <code>CausalPhysicsSTGCN</code> weights, Auto-Detect Vision estimator, and React instrumentation workbench for this study are publicly archived on GitHub:</p>
+  <p style="margin-left: 16pt;"><strong>Repository URL:</strong> <a href="https://github.com/Ashu7355440131/Research-Project-Semester-7" style="color: #164486; text-decoration: underline;"><code>https://github.com/Ashu7355440131/Research-Project-Semester-7</code></a></p>
 
 </body>
 </html>
