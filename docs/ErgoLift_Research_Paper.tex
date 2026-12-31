@@ -5,12 +5,32 @@
 \usepackage{graphicx}
 \usepackage{hyperref}
 
-\title{ErgoLift: Enhancing Risk Score via Mechanical and Physics-Based Factors}
-\author{Ashutosh Prajapati (2306108) \and Ujjawal Kumar (2306118) \and Shubham Chaudhary (2306154)}
-\date{December 2026}
-
 \begin{document}
-\maketitle
+
+\begin{titlepage}
+\centering
+{\large\bfseries NATIONAL INSTITUTE OF TECHNOLOGY PATNA}\\[4pt]
+{\normalsize Department of Computer Science and Engineering}\\[28pt]
+{\LARGE\bfseries ErgoLift: Enhancing Risk Score via\\Mechanical and Physics-Based Factors}\\[10pt]
+{\itshape\large Physics-Informed, Weight-Aware, and Autonomous Vision-Based Ergonomic Risk Assessment Using Strictly Causal ST-GCN}\\[24pt]
+{\Large\bfseries Research Paper}\\[4pt]
+{\normalsize Academic Year 2023--2027 $\cdot$ December 2026}\\[24pt]
+{\large\bfseries Bachelor of Technology}\\[4pt]
+in\\[4pt]
+{\large\bfseries COMPUTER SCIENCE AND ENGINEERING}\\[22pt]
+by\\[12pt]
+{\large\bfseries Project Team}\\[8pt]
+\begin{tabular}{ll}
+\textbf{Ashutosh Prajapati} & Roll No.\ 2306108 \\
+\textbf{Ujjawal Kumar} & Roll No.\ 2306118 \\
+\textbf{Shubham Chaudhary} & Roll No.\ 2306154 \\
+\end{tabular}\\[22pt]
+{\itshape Under the Guidance of}\\[4pt]
+{\large\bfseries Dr.\ Krishan Kumar Sethi}\\
+Assistant Professor\\
+Computer Science and Engineering\\[24pt]
+\includegraphics[width=34mm]{assets/nit_patna_logo.png}
+\end{titlepage}
 
 \begin{abstract}
 Purely kinematic ergonomic risk models infer spinal loading from joint angles alone, leaving unloaded posture and heavy load handling indistinguishable. Part II of \emph{ErgoLift} integrates five vision-compatible classical mechanics formulations—Density–Volume static mass ($m=\rho LWH$), Newton's Second Law dynamic lifting force ($F_{\text{dyn}}=m(g+a_y)$), L5/S1 lumbar lever equilibrium ($\tau_{\text{dyn}}=F_{\text{dyn}}r$), Work–Energy concentric lifting power ($P_{\text{mech}}=F_{\text{dyn}}v_{\text{up}}$), and palmar grip contact pressure ($P_{\text{palm}}=F_{\text{dyn}}/A_{\text{palm}}$)—into a closed-form Compact Risk Score $\text{Risk}(t)\in[0,100]$. We further introduce: (i) a Stage 1–4 multi-camera CCTV pipeline harmonizing mixed $25/30\text{ FPS}$ streams to $10\text{ Hz}$; (ii) an autonomous monocular vision weight-estimation module combining MediaPipe \texttt{PoseLandmarker} self-calibration, \texttt{ObjectDetector} (\texttt{efficientdet\_lite0}), and inter-wrist ROI contour bounds; and (iii) a strictly causal Physics-Informed ST-GCN (\texttt{CausalPhysicsSTGCN}, left-padding $k_t-1=4$) achieving 99.87\% held-out band accuracy (Macro-F1=0.9974, MAE=5.20/100) on unseen worker \texttt{W04}.

@@ -18,6 +18,7 @@ RAW_AUDIT = json.loads((SHOWCASE_DIR / 'model' / 'raw_cctv_audit.json').read_tex
 PHYS_STATS = json.loads((SHOWCASE_DIR / 'model' / 'ergolift_physics_stats.json').read_text(encoding='utf-8'))
 
 LIVE_IMG_URI = (DOCS_DIR / 'assets' / 'live_vision_verify.jpg').resolve().as_uri()
+LOGO_IMG_URI = (DOCS_DIR / 'assets' / 'nit_patna_logo.png').resolve().as_uri()
 
 
 def svg_grouped_bars_fig1() -> str:
@@ -289,32 +290,125 @@ def build_html() -> str:
     }}
     .title-page {{
       page-break-after: always;
-      padding-top: 26mm;
+      padding-top: 6mm;
       text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 245mm;
+    }}
+    .inst-head {{
+      font-size: 13pt;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #000000;
+      margin-bottom: 3pt;
+    }}
+    .dept-sub {{
+      font-size: 11pt;
+      color: #111827;
+      margin-bottom: 24pt;
     }}
     .title-page h1 {{
-      font-size: 20pt;
-      line-height: 1.28;
+      font-size: 21pt;
+      line-height: 1.24;
       font-weight: 700;
-      margin: 0 0 18pt;
+      margin: 0 0 8pt;
+      color: #164486;
+    }}
+    .paper-subtitle {{
+      font-size: 12pt;
+      font-style: italic;
+      color: #111827;
+      max-width: 88%;
+      margin: 0 auto 20pt;
+      line-height: 1.4;
+    }}
+    .doc-kind {{
+      font-size: 14pt;
+      font-weight: 700;
+      color: #000000;
+      margin-bottom: 4pt;
+    }}
+    .doc-meta {{
+      font-size: 10.5pt;
+      color: #111827;
+      margin-bottom: 22pt;
+    }}
+    .degree-block {{
+      margin-bottom: 18pt;
+      line-height: 1.6;
+    }}
+    .degree-block .deg-title {{
+      font-size: 13.5pt;
+      font-weight: 700;
+    }}
+    .degree-block .deg-in {{
+      font-size: 11pt;
+      margin: 2pt 0;
+    }}
+    .degree-block .deg-branch {{
+      font-size: 12.5pt;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+    }}
+    .by-lbl {{
+      font-size: 11pt;
+      margin: 6pt 0 10pt;
+    }}
+    .team-heading {{
+      font-size: 12.5pt;
+      font-weight: 700;
+      margin-bottom: 8pt;
+    }}
+    table.team-table {{
+      margin: 0 auto 18pt;
+      border-collapse: collapse;
+      font-size: 11pt;
+    }}
+    table.team-table td {{
+      padding: 2.5pt 14pt;
+      text-align: left;
+    }}
+    table.team-table td.tm-name {{
+      font-weight: 700;
+    }}
+    .supervisor-block {{
+      margin: 6pt 0 18pt;
+      line-height: 1.45;
+    }}
+    .sup-prefix {{
+      font-size: 10.5pt;
+      font-style: italic;
+      color: #334155;
+      margin-bottom: 3pt;
+    }}
+    .sup-name {{
+      font-size: 12pt;
+      font-weight: 700;
       color: #000000;
     }}
-    .authors {{
-      font-size: 11.5pt;
-      line-height: 1.7;
-      margin-bottom: 12pt;
+    .sup-role {{
+      font-size: 10.5pt;
+      color: #111827;
     }}
-    .pub-date {{
-      font-size: 11pt;
-      margin-bottom: 26pt;
+    .logo-wrap {{
+      margin-top: 8pt;
+      margin-bottom: 4pt;
+    }}
+    .logo-wrap img {{
+      width: 96pt;
+      height: 96pt;
+      object-fit: contain;
     }}
     .abstract-box {{
       text-align: justify;
-      margin: 22pt auto 0;
-      max-width: 92%;
+      margin: 4pt 0 14pt;
       border-top: 0.8pt solid #111827;
       border-bottom: 0.8pt solid #111827;
-      padding: 10pt 6pt;
+      padding: 9pt 4pt;
       font-size: 9.8pt;
       line-height: 1.45;
     }}
@@ -441,20 +535,55 @@ def build_html() -> str:
 </head>
 <body>
 
-  <!-- ==================== PAGE 1: TITLE & ABSTRACT ==================== -->
+  <!-- ==================== PAGE 1: INSTITUTIONAL COVER PAGE ==================== -->
   <section class="title-page">
-    <h1>ErgoLift: Enhancing Risk Score via<br/>Mechanical and Physics-Based Factors</h1>
-    <div class="authors">
-      Ashutosh Prajapati (2306108) &nbsp;&nbsp;&nbsp;&nbsp; Ujjawal Kumar (2306118)<br/>
-      Shubham Chaudhary (2306154)
-    </div>
-    <div class="pub-date">December 2026</div>
+    <div style="width: 100%;">
+      <div class="inst-head">NATIONAL INSTITUTE OF TECHNOLOGY PATNA</div>
+      <div class="dept-sub">Department of Computer Science and Engineering</div>
 
-    <div class="abstract-box">
-      <strong class="abstract-title">Abstract</strong>
-      Purely kinematic ergonomic risk models infer spinal loading from joint angles alone, leaving unloaded posture and heavy load handling indistinguishable. This paper presents Part II of <em>ErgoLift</em>, integrating five vision-compatible classical mechanics formulations—Density–Volume static mass ($m = \\rho L W H$), Newton’s Second Law dynamic lifting force ($F_{{\\text{{dyn}}}} = m(g + a_y)$), L5/S1 lumbar lever equilibrium ($\\tau_{{\\text{{dyn}}}} = F_{{\\text{{dyn}}}} r$), Work–Energy concentric lifting power ($P_{{\\text{{mech}}}} = F_{{\\text{{dyn}}}} v_{{\\text{{up}}}}$), and palmar grip contact pressure ($P_{{\\text{{palm}}}} = F_{{\\text{{dyn}}}} / A_{{\\text{{palm}}}}$)—into a closed-form bounded Compact Risk Score $\\text{{Risk}}(t) \\in [0, 100]$. We further introduce: (i) a Stage 1–4 multi-camera CCTV preprocessing pipeline harmonizing mixed $25/30\\text{{ FPS}}$ streams to $10\\text{{ Hz}}$ root-centered spans with occlusion gating; (ii) an autonomous monocular vision weight-estimation module combining MediaPipe <code>PoseLandmarker</code> self-calibration ($s_{{\\text{{m/px}}}}$), <code>ObjectDetector</code> (<code>efficientdet_lite0</code>), and inter-wrist ROI contour bounds so load mass is recovered dynamically without predefined labels; and (iii) a strictly causal Physics-Informed Spatial-Temporal Graph Convolutional Network (<code>CausalPhysicsSTGCN</code>, left-padding $k_t - 1 = 4$). Evaluated with zero worker overlap (<code>W01–W03</code> train, unseen <code>W04</code> test), <code>CausalPhysicsSTGCN</code> achieves <strong>{acc_pct:.2f}%</strong> risk-band accuracy (observed Macro-F1 = <strong>{f1_val:.4f}</strong>, Compact Score MAE = <strong>{mae_val:.2f}/100</strong>), while real-time webcam verification confirms autonomous multi-object mass estimation and responsive torque/pressure alerting.
+      <h1>ErgoLift: Enhancing Risk Score via<br/>Mechanical and Physics-Based Factors</h1>
+      <div class="paper-subtitle">
+        Physics-Informed, Weight-Aware, and Autonomous Vision-Based Ergonomic Risk Assessment Using Strictly Causal ST-GCN
+      </div>
+
+      <div class="doc-kind">Research Paper</div>
+      <div class="doc-meta">Academic Year 2023–2027 &middot; December 2026</div>
+
+      <div class="degree-block">
+        <div class="deg-title">Bachelor of Technology</div>
+        <div class="deg-in">in</div>
+        <div class="deg-branch">COMPUTER SCIENCE AND ENGINEERING</div>
+      </div>
+
+      <div class="by-lbl">by</div>
+
+      <div class="team-heading">Project Team</div>
+      <table class="team-table">
+        <tbody>
+          <tr><td class="tm-name">Ashutosh Prajapati</td><td>Roll No. 2306108</td></tr>
+          <tr><td class="tm-name">Ujjawal Kumar</td><td>Roll No. 2306118</td></tr>
+          <tr><td class="tm-name">Shubham Chaudhary</td><td>Roll No. 2306154</td></tr>
+        </tbody>
+      </table>
+
+      <div class="supervisor-block">
+        <div class="sup-prefix">Under the Guidance of</div>
+        <div class="sup-name">Dr. Krishan Kumar Sethi</div>
+        <div class="sup-role">Assistant Professor</div>
+        <div class="sup-role">Computer Science and Engineering</div>
+      </div>
+    </div>
+
+    <div class="logo-wrap">
+      <img src="{LOGO_IMG_URI}" alt="National Institute of Technology Patna Seal" />
     </div>
   </section>
+
+  <!-- ==================== PAGE 2+: ABSTRACT & PAPER CONTENT ==================== -->
+  <div class="abstract-box">
+    <strong class="abstract-title">Abstract</strong>
+    Purely kinematic ergonomic risk models infer spinal loading from joint angles alone, leaving unloaded posture and heavy load handling indistinguishable. This paper presents Part II of <em>ErgoLift</em>, integrating five vision-compatible classical mechanics formulations—Density–Volume static mass ($m = \\rho L W H$), Newton’s Second Law dynamic lifting force ($F_{{\\text{{dyn}}}} = m(g + a_y)$), L5/S1 lumbar lever equilibrium ($\\tau_{{\\text{{dyn}}}} = F_{{\\text{{dyn}}}} r$), Work–Energy concentric lifting power ($P_{{\\text{{mech}}}} = F_{{\\text{{dyn}}}} v_{{\\text{{up}}}}$), and palmar grip contact pressure ($P_{{\\text{{palm}}}} = F_{{\\text{{dyn}}}} / A_{{\\text{{palm}}}}$)—into a closed-form bounded Compact Risk Score $\\text{{Risk}}(t) \\in [0, 100]$. We further introduce: (i) a Stage 1–4 multi-camera CCTV preprocessing pipeline harmonizing mixed $25/30\\text{{ FPS}}$ streams to $10\\text{{ Hz}}$ root-centered spans with occlusion gating; (ii) an autonomous monocular vision weight-estimation module combining MediaPipe <code>PoseLandmarker</code> self-calibration ($s_{{\\text{{m/px}}}}$), <code>ObjectDetector</code> (<code>efficientdet_lite0</code>), and inter-wrist ROI contour bounds so load mass is recovered dynamically without predefined labels; and (iii) a strictly causal Physics-Informed Spatial-Temporal Graph Convolutional Network (<code>CausalPhysicsSTGCN</code>, left-padding $k_t - 1 = 4$). Evaluated with zero worker overlap (<code>W01–W03</code> train, unseen <code>W04</code> test), <code>CausalPhysicsSTGCN</code> achieves <strong>{acc_pct:.2f}%</strong> risk-band accuracy (observed Macro-F1 = <strong>{f1_val:.4f}</strong>, Compact Score MAE = <strong>{mae_val:.2f}/100</strong>), while real-time webcam verification confirms autonomous multi-object mass estimation and responsive torque/pressure alerting.
+  </div>
 
   <!-- ==================== SECTION 1: PART II ==================== -->
   <h2 class="sec">1 &nbsp; Part II: Enhancing Risk Score via Mechanical and Physics-Based Factors</h2>
@@ -806,12 +935,32 @@ def write_latex_source() -> Path:
 \usepackage{{graphicx}}
 \usepackage{{hyperref}}
 
-\title{{ErgoLift: Enhancing Risk Score via Mechanical and Physics-Based Factors}}
-\author{{Ashutosh Prajapati (2306108) \and Ujjawal Kumar (2306118) \and Shubham Chaudhary (2306154)}}
-\date{{December 2026}}
-
 \begin{{document}}
-\maketitle
+
+\begin{{titlepage}}
+\centering
+{{\large\bfseries NATIONAL INSTITUTE OF TECHNOLOGY PATNA}}\\[4pt]
+{{\normalsize Department of Computer Science and Engineering}}\\[28pt]
+{{\LARGE\bfseries ErgoLift: Enhancing Risk Score via\\Mechanical and Physics-Based Factors}}\\[10pt]
+{{\itshape\large Physics-Informed, Weight-Aware, and Autonomous Vision-Based Ergonomic Risk Assessment Using Strictly Causal ST-GCN}}\\[24pt]
+{{\Large\bfseries Research Paper}}\\[4pt]
+{{\normalsize Academic Year 2023--2027 $\cdot$ December 2026}}\\[24pt]
+{{\large\bfseries Bachelor of Technology}}\\[4pt]
+in\\[4pt]
+{{\large\bfseries COMPUTER SCIENCE AND ENGINEERING}}\\[22pt]
+by\\[12pt]
+{{\large\bfseries Project Team}}\\[8pt]
+\begin{{tabular}}{{ll}}
+\textbf{{Ashutosh Prajapati}} & Roll No.\ 2306108 \\
+\textbf{{Ujjawal Kumar}} & Roll No.\ 2306118 \\
+\textbf{{Shubham Chaudhary}} & Roll No.\ 2306154 \\
+\end{{tabular}}\\[22pt]
+{{\itshape Under the Guidance of}}\\[4pt]
+{{\large\bfseries Dr.\ Krishan Kumar Sethi}}\\
+Assistant Professor\\
+Computer Science and Engineering\\[24pt]
+\includegraphics[width=34mm]{{assets/nit_patna_logo.png}}
+\end{{titlepage}}
 
 \begin{{abstract}}
 Purely kinematic ergonomic risk models infer spinal loading from joint angles alone, leaving unloaded posture and heavy load handling indistinguishable. Part II of \emph{{ErgoLift}} integrates five vision-compatible classical mechanics formulations—Density–Volume static mass ($m=\rho LWH$), Newton's Second Law dynamic lifting force ($F_{{\text{{dyn}}}}=m(g+a_y)$), L5/S1 lumbar lever equilibrium ($\tau_{{\text{{dyn}}}}=F_{{\text{{dyn}}}}r$), Work–Energy concentric lifting power ($P_{{\text{{mech}}}}=F_{{\text{{dyn}}}}v_{{\text{{up}}}}$), and palmar grip contact pressure ($P_{{\text{{palm}}}}=F_{{\text{{dyn}}}}/A_{{\text{{palm}}}}$)—into a closed-form Compact Risk Score $\text{{Risk}}(t)\in[0,100]$. We further introduce: (i) a Stage 1–4 multi-camera CCTV pipeline harmonizing mixed $25/30\text{{ FPS}}$ streams to $10\text{{ Hz}}$; (ii) an autonomous monocular vision weight-estimation module combining MediaPipe \texttt{{PoseLandmarker}} self-calibration, \texttt{{ObjectDetector}} (\texttt{{efficientdet\_lite0}}), and inter-wrist ROI contour bounds; and (iii) a strictly causal Physics-Informed ST-GCN (\texttt{{CausalPhysicsSTGCN}}, left-padding $k_t-1=4$) achieving {acc_pct:.2f}\% held-out band accuracy (Macro-F1={f1_val:.4f}, MAE={mae_val:.2f}/100) on unseen worker \texttt{{W04}}.
