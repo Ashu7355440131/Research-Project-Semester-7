@@ -191,6 +191,18 @@ export default function InspectorPanel({
           </div>
         </div>
 
+        {/* Active Load Bar (Always visible across tabs) */}
+        <div className={`load-status-bar ${m.weight > 0.05 ? 'is-active' : ''}`}>
+          <span className="load-state mono">
+            {m.weight > 0.05 ? `LIFTING ${m.weight.toFixed(1)} kg` : 'IDLE · 0.0 kg'}
+          </span>
+          <span className="load-detail mono">
+            {m.weight > 0.05
+              ? `m_eff ${ph.mEffKg.toFixed(1)} kg · F_dyn ${ph.fDynN.toFixed(0)} N · τ ${ph.tauDynNm.toFixed(0)} N·m`
+              : `Configured ${(m.configuredWeight ?? params?.weightKg ?? 0).toFixed(1)} kg (activates on lift)`}
+          </span>
+        </div>
+
         {/* Inspector Sub-Tabs */}
         <div className="insp-tabs" role="tablist" aria-label="Telemetry details">
           <button

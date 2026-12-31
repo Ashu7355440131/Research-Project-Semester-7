@@ -209,24 +209,47 @@ export default function MotionStage({
             ctx.setLineDash([]);
           }
 
-          // F_dyn arrow scaled at wrist midpoint when carrying load
-          if (ph.fDynN > 1) {
-            const arrowLen = Math.min(54, 16 + ph.fDynN * 0.14);
-            ctx.strokeStyle = '#38bdf8';
-            ctx.fillStyle = '#38bdf8';
-            ctx.lineWidth = 2;
+          // F_dyn arrow & Load Box + Weight label at wrist midpoint when carrying load
+          if (currentMetrics.weight > 0.05) {
+            const boxW = 46;
+            const boxH = 22;
+            const bx = wx - boxW / 2;
+            const by = wy - boxH / 2 + 4;
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+            ctx.strokeStyle = pal.stroke;
+            ctx.lineWidth = 1.8;
             ctx.beginPath();
-            ctx.moveTo(wx, wy);
-            ctx.lineTo(wx, wy - arrowLen);
-            ctx.stroke();
-            ctx.beginPath();
-            ctx.moveTo(wx, wy - arrowLen - 5);
-            ctx.lineTo(wx - 4, wy - arrowLen + 2);
-            ctx.lineTo(wx + 4, wy - arrowLen + 2);
-            ctx.closePath();
+            ctx.rect(bx, by, boxW, boxH);
             ctx.fill();
-            ctx.textAlign = 'left';
-            ctx.fillText(`Fdyn=${ph.fDynN.toFixed(0)}N`, wx + 7, wy - arrowLen + 6);
+            ctx.stroke();
+
+            ctx.font = '700 10.5px ui-monospace, monospace';
+            ctx.fillStyle = '#f8fafc';
+            ctx.textAlign = 'center';
+            ctx.fillText(`${currentMetrics.weight.toFixed(1)}kg`, wx, by + 14.5);
+
+            if (ph.fDynN > 1) {
+              const arrowLen = Math.min(50, 14 + ph.fDynN * 0.12);
+              ctx.strokeStyle = '#38bdf8';
+              ctx.fillStyle = '#38bdf8';
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.moveTo(wx, by);
+              ctx.lineTo(wx, by - arrowLen);
+              ctx.stroke();
+              ctx.beginPath();
+              ctx.moveTo(wx, by - arrowLen - 5);
+              ctx.lineTo(wx - 4, by - arrowLen + 2);
+              ctx.lineTo(wx + 4, by - arrowLen + 2);
+              ctx.closePath();
+              ctx.fill();
+              ctx.textAlign = 'left';
+              ctx.fillText(
+                `F=${ph.fDynN.toFixed(0)}N (${ph.mEffKg.toFixed(1)}kg)`,
+                wx + 7,
+                by - arrowLen + 6
+              );
+            }
           }
           ctx.restore();
         }
@@ -239,7 +262,13 @@ export default function MotionStage({
     return () => ro.disconnect();
   }, [mode, recording, frameIdx, currentMetrics, rigView, showVectors, videoRef]);
 
-  const pal = riskPalette(currentMetrics?.risk || 'Safe');
+  const effBand =
+    currentMetrics?.isValid && currentMetrics?.physics
+      ? currentMetrics.physics.compactBand
+      : currentMetrics?.risk || 'Safe';
+  const pal = riskPalette(effBand);
+  const effWeight = currentMetrics?.weight ?? 0;
+  const effMass = currentMetrics?.physics?.mEffKg ?? effWeight;
   const totalFrames = recording?.times?.length || 0;
   const currentT = recording?.times?.[frameIdx] ?? 0;
   const endT = totalFrames > 0 ? recording.times[totalFrames - 1] : 0;
@@ -264,15 +293,29 @@ export default function MotionStage({
           <canvas ref={liveCanvasRef} className="stage-canvas" width={800} height={500} />
         )}
 
-        <div
-          className="hud-risk"
-          style={{
-            backgroundColor: pal.bg,
-            color: pal.fg,
-            borderColor: pal.border,
-          }}
-        >
-          {currentMetrics?.risk?.toUpperCase() || (mode === 'live' ? 'STANDBY' : 'LOADING')}
+        <div className="hud-left-cluster">
+          <div
+            className="hud-risk"
+            style={{
+              backgroundColor: pal.bg,
+              color: pal.fg,
+              borderColor: pal.border,
+            }}
+          >
+            {currentMetrics ? effBand.toUpperCase() : mode === 'live' ? 'STANDBY' : 'LOADING'}
+          </div>
+          {currentMetrics && (
+            <div className={`hud-weight ${effWeight > 0.05 ? 'is-loaded' : ''}`}>
+              {effWeight > 0.05 ? (
+                <>
+                  LIFTING <strong>{effWeight.toFixed(1)} kg</strong>
+                  {Math.abs(effMass - effWeight) >= 0.4 ? ` · m_eff ${effMass.toFixed(1)} kg` : ''}
+                </>
+              ) : (
+                <>IDLE · 0.0 kg</>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="hud-right">

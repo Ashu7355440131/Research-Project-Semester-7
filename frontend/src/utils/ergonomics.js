@@ -181,7 +181,16 @@ export function computeErgonomics({
   const rawV = (yUp ? (midWr.y - midAn.y) * 100 : (midAn.y - midWr.y) * 100) + ankleOffsetCm;
   const V = clamp(rawV, 0, 175);
 
-  const liftPosture = trunk > 18 || knee > 24 || (lowerBodyVisible && V < 85);
+  const wristSpanM = Math.hypot(pts15[5].x - pts15[6].x, pts15[5].z - pts15[6].z);
+  const wrVisOk = (vis15[5] ?? 1) >= 0.45 && (vis15[6] ?? 1) >= 0.45;
+  const wrAboveHips = yUp ? midWr.y > midHp.y - 0.05 : midWr.y < midHp.y + 0.05;
+  const armReachOrCurl =
+    wrVisOk &&
+    ((elbow < 130 && wrAboveHips && wristSpanM < 0.5) ||
+      (wristSpeed > 0.35 && elbow < 155));
+
+  const liftPosture =
+    trunk > 18 || knee > 24 || (lowerBodyVisible && V < 85) || armReachOrCurl;
   const W = autoWeightOnLift ? (liftPosture ? configuredW : 0) : configuredW;
   const phase = W > 0 && liftPosture ? 'Active_Lift' : 'Idle';
 
@@ -264,7 +273,7 @@ export function computeErgonomics({
 /**
  * Precomputes the full replay frame-by-frame biomechanical & NIOSH & Part II physics timeline.
  */
-export function computeSeriesMetrics(recording, { weightKg, liftsPerMin, gripQuality, pBasePa = 0 }) {
+export function computeSeriesMetrics(recording, { weightKg, liftsPerMin, gripQuality, pBasePa = 0, autoWeightOnLift = true }) {
   if (!recording || !recording.times?.length) return [];
   const isYUp = recording.kind === 'kinect' || recording.kind === 'replay15';
   const isReplay15 = recording.kind === 'replay15';
@@ -279,11 +288,13 @@ export function computeSeriesMetrics(recording, { weightKg, liftsPerMin, gripQua
     const { pts, vis } = extract15FromSource(rawJoints, rawVis, recording.kind);
     const dt = prevTime != null ? Math.max(0.02, t - prevTime) : 0.1;
     const recValid = isReplay15 ? recording.valid?.[i] !== false : undefined;
+    const recPhase = isReplay15 ? recording.phases?.[i] : undefined;
+    const frameMassInput = autoWeightOnLift && recPhase === 'Idle' ? 0 : weightKg;
     const ergo = computeErgonomics({
       pts15: pts,
       vis15: vis,
       yUp: isYUp,
-      weightKg,
+      weightKg: frameMassInput,
       liftsPerMin,
       gripQuality,
       prevWristMid,
@@ -291,7 +302,11 @@ export function computeSeriesMetrics(recording, { weightKg, liftsPerMin, gripQua
       timeSec: t,
       pBasePa,
       physicsState: physState,
+      autoWeightOnLift: isReplay15 && recPhase ? false : autoWeightOnLift,
     });
+    if (isReplay15) {
+      ergo.configuredWeight = weightKg;
+    }
     const isValid = recValid !== undefined ? recValid : ergo.isValid;
     if (isValid) {
       prevWristMid = ergo.midWr;

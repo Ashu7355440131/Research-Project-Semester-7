@@ -531,6 +531,38 @@ export default function App() {
         ctx.stroke();
       });
 
+      // Draw held load box & effective weight at wrist midpoint when lifting
+      if (ergo.isValid && ergo.weight > 0.05) {
+        const lw = pts15_2d[5];
+        const rw = pts15_2d[6];
+        const wx = ((1 - lw.x + (1 - rw.x)) / 2) * canvas.width;
+        const wy = ((lw.y + rw.y) / 2) * canvas.height;
+        const boxW = 68;
+        const boxH = 26;
+        const bx = wx - boxW / 2;
+        const by = wy - boxH / 2;
+        ctx.save();
+        ctx.fillStyle = 'rgba(13, 17, 23, 0.86)';
+        ctx.strokeStyle = pal.stroke;
+        ctx.lineWidth = 2;
+        ctx.fillRect(bx, by, boxW, boxH);
+        ctx.strokeRect(bx, by, boxW, boxH);
+        ctx.font = '700 12px ui-monospace, monospace';
+        ctx.fillStyle = '#f8fafc';
+        ctx.textAlign = 'center';
+        ctx.fillText(`${ergo.weight.toFixed(1)} kg`, wx, by + 17);
+        if (ergo.physics && ergo.physics.fDynN > 1) {
+          ctx.font = '600 11px ui-monospace, monospace';
+          ctx.fillStyle = '#38bdf8';
+          ctx.fillText(
+            `m_eff ${ergo.physics.mEffKg.toFixed(1)} kg · τ=${ergo.physics.tauDynNm.toFixed(0)} N·m`,
+            wx,
+            by - 8
+          );
+        }
+        ctx.restore();
+      }
+
       if (ergo.isValid && ergo.physics && ergo.physics.tauDynNm > 150) {
         pushAlert(
           new Date().toLocaleTimeString(),
