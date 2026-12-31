@@ -502,7 +502,7 @@ export default function ValidationView({ metrics, csvRows, backendLive, v5Stats,
                         <td className="num mono">{p.max_trunk_deg.toFixed(1)}&deg;</td>
                         <td className="num mono"><strong>{p.peak_compact_risk.toFixed(1)}</strong></td>
                         <td className="num mono">
-                          {v.phys_risk_match_pct != null ? `${v.phys_risk_match_pct.toFixed(1)}% / ${v.phys_score_mae?.toFixed(1)}` : '—'}
+                          {v.phys_risk_acc_pct != null ? `${v.phys_risk_acc_pct.toFixed(1)}% / ${v.phys_score_mae?.toFixed(1)}` : '—'}
                         </td>
                       </tr>
                     );

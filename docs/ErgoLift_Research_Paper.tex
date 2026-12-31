@@ -1,0 +1,48 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=22mm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{hyperref}
+
+\title{ErgoLift: Enhancing Risk Score via Mechanical and Physics-Based Factors}
+\author{Ashutosh Prajapati (2306108) \and Ujjawal Kumar (2306118) \and Shubham Chaudhary (2306154)}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Purely kinematic ergonomic risk models infer spinal loading from joint angles alone, leaving unloaded posture and heavy load handling indistinguishable. Part II of \emph{ErgoLift} integrates five vision-compatible classical mechanics formulations—Density–Volume static mass ($m=\rho LWH$), Newton's Second Law dynamic lifting force ($F_{\text{dyn}}=m(g+a_y)$), L5/S1 lumbar lever equilibrium ($\tau_{\text{dyn}}=F_{\text{dyn}}r$), Work–Energy concentric lifting power ($P_{\text{mech}}=F_{\text{dyn}}v_{\text{up}}$), and palmar grip contact pressure ($P_{\text{palm}}=F_{\text{dyn}}/A_{\text{palm}}$)—into a closed-form Compact Risk Score $\text{Risk}(t)\in[0,100]$. We further introduce: (i) a Stage 1–4 multi-camera CCTV pipeline harmonizing mixed $25/30\text{ FPS}$ streams to $10\text{ Hz}$; (ii) an autonomous monocular vision weight-estimation module combining MediaPipe \texttt{PoseLandmarker} self-calibration, \texttt{ObjectDetector} (\texttt{efficientdet\_lite0}), and inter-wrist ROI contour bounds; and (iii) a strictly causal Physics-Informed ST-GCN (\texttt{CausalPhysicsSTGCN}, left-padding $k_t-1=4$) achieving 99.87\% held-out band accuracy (Macro-F1=0.9974, MAE=5.20/100) on unseen worker \texttt{W04}.
+\end{abstract}
+
+\section{Part II: Enhancing Risk Score via Mechanical and Physics-Based Factors}
+% (Sections 1.1--1.9 follow Part II Eqs. (1)--(17) and Tables 1--6)
+
+\subsection{Multi-Camera CCTV Ingestion and Stage 1--4 Preprocessing Pipeline}
+Across \texttt{raw\_cctv\_worker\_pose\_data.csv} (2524 raw frames, 6 videos, mixed $25/30\text{ FPS}$), Stage 1–2 drops 26 NaN pose failures, splits 2 gaps $>0.30\text{ s}$ into 8 spans, resamples onto $10\text{ Hz}$ (891 frames), applies Savitzky–Golay ($7,2$) denoising, enforces essential-joint visibility ($\ge 0.50$, suppressing 91 raw / 30 $10\text{ Hz}$ frames), and root-centers at the mid-hip.
+
+\begin{table}[h]
+\centering
+\caption{Stage 1--4 Multi-Camera Dataset Audit \& Neural Consistency Across \texttt{VID\_01}--\texttt{VID\_06}}
+\resizebox{\textwidth}{!}{\begin{tabular}{llrrrrrrrr}
+\toprule
+Video & Cam / Worker & FPS & Raw & NaN & Occ. & Gaps & 10 Hz Valid & V5 Match & Phys AI Acc (MAE) \\
+\midrule
+\texttt{VID_01} & CAM_01 / W01 & 30 & 450 & 5 & 0 & 0 & 150/150 & 100.0\% & 100.0\% (0.2) \\
+\texttt{VID_02} & CAM_01 / W01 & 30 & 450 & 6 & 0 & 0 & 150/150 & 88.0\% & 98.7\% (0.2) \\
+\texttt{VID_03} & CAM_02 / W02 & 25 & 362 & 4 & 0 & 1 & 145/145 & 94.2\% & 99.5\% (0.2) \\
+\texttt{VID_04} & CAM_02 / W03 & 25 & 375 & 4 & 0 & 0 & 150/150 & 85.3\% & 99.3\% (0.2) \\
+\texttt{VID_05} & CAM_03 / W04 & 30 & 450 & 4 & 0 & 0 & 150/150 & 100.0\% & 100.0\% (8.1) \\
+\texttt{VID_06} & CAM_03 / W04 & 30 & 437 & 3 & 91 & 1 & 116/146 & 93.7\% & 100.0\% (0.3) \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Autonomous Vision-Based Object Weight Estimation (Auto-Detect Vision)}
+Self-calibrating scale $s_{\text{m/px}}(t)$ converts pixel bounding boxes from MediaPipe \texttt{ObjectDetector} (or inter-wrist luminance edge bounds for unlabeled boxes) into metric volume $V=LWH$ and mass $\hat{m}=\rho_{\mathcal{C}} V$ stabilized via Eq.~(21), requiring zero predefined object mass.
+
+\subsection{Experimental Verification and Auto-Detect Vision Results}
+Evaluated zero-overlap on unseen worker \texttt{W04} ($n=761$ frames), \texttt{CausalPhysicsSTGCN} achieved 99.87\% accuracy, 0.9974 observed macro-F1, and 5.20/100 MAE (confusion: Safe [646, 0, 0], Warning [1, 114, 0], High [0, 0, 0]). Live Auto-Detect Vision tests recovered $0.00\text{ kg}$ (Empty Hands, Score $0.0$), $0.39\text{ kg}$ (\texttt{cell phone}, Score $2.2$ / $0.77\text{ kg}$ live capture in \texttt{assets/live\_vision\_verify.jpg}), $1.81\text{ kg}$ (\texttt{bottle}, Score $8.7$), $8.35\text{ kg}$ (\texttt{backpack} lift, Score $41.5$ Warning), and $13.17\text{ kg}$ (\texttt{suitcase} stoop, Score $72.7$ High Risk).
+
+\end{document}
