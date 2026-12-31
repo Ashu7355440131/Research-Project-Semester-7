@@ -36,6 +36,7 @@ export default function InspectorPanel({
   mode,
   liveModelOut,
   params,
+  visionWeight,
 }) {
   const [tab, setTab] = useState('factors'); // 'factors' | 'effect' | 'niosh'
 
@@ -194,11 +195,19 @@ export default function InspectorPanel({
         {/* Active Load Bar (Always visible across tabs) */}
         <div className={`load-status-bar ${m.weight > 0.05 ? 'is-active' : ''}`}>
           <span className="load-state mono">
-            {m.weight > 0.05 ? `LIFTING ${m.weight.toFixed(1)} kg` : 'IDLE · 0.0 kg'}
+            {mode === 'live' && params?.massInputMode === 'auto'
+              ? visionWeight?.detected
+                ? `DETECTED: ${m.weight.toFixed(2)} kg`
+                : 'SCANNING · 0.00 kg'
+              : m.weight > 0.05
+              ? `LIFTING ${m.weight.toFixed(1)} kg`
+              : 'IDLE · 0.0 kg'}
           </span>
           <span className="load-detail mono">
             {m.weight > 0.05
-              ? `m_eff ${ph.mEffKg.toFixed(1)} kg · F_dyn ${ph.fDynN.toFixed(0)} N · τ ${ph.tauDynNm.toFixed(0)} N·m`
+              ? `${visionWeight?.detected && mode === 'live' && params?.massInputMode === 'auto' ? `${visionWeight.label} · ` : ''}m_eff ${ph.mEffKg.toFixed(1)} kg · F_dyn ${ph.fDynN.toFixed(0)} N · τ ${ph.tauDynNm.toFixed(0)} N·m`
+              : mode === 'live' && params?.massInputMode === 'auto'
+              ? 'Hold any object or parcel in camera view'
               : `Configured ${(m.configuredWeight ?? params?.weightKg ?? 0).toFixed(1)} kg (activates on lift)`}
           </span>
         </div>

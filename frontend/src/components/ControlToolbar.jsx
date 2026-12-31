@@ -20,6 +20,7 @@ export default function ControlToolbar({
   onStrictChange,
   params,
   onParamChange,
+  visionWeight,
   statusText,
   statusError,
 }) {
@@ -184,13 +185,16 @@ export default function ControlToolbar({
 
         <div className="control-group right-group">
           <div className="segmented mini" role="group" aria-label="Load specification mode">
-            <button
-              type="button"
-              className={`seg-btn ${params.massInputMode === 'direct' ? 'active' : ''}`}
-              onClick={() => onParamChange('massInputMode', 'direct')}
-            >
-              Direct Mass (m)
-            </button>
+            {mode === 'live' && (
+              <button
+                type="button"
+                className={`seg-btn ${params.massInputMode === 'auto' ? 'active' : ''}`}
+                onClick={() => onParamChange('massInputMode', 'auto')}
+                title="Estimate mass automatically from detected object/box volume × density (no predefined mass)"
+              >
+                Auto-Detect (Vision &rho;&middot;V)
+              </button>
+            )}
             <button
               type="button"
               className={`seg-btn ${params.massInputMode === 'density' ? 'active' : ''}`}
@@ -198,13 +202,43 @@ export default function ControlToolbar({
             >
               Density &times; Volume (&rho;&middot;V)
             </button>
+            <button
+              type="button"
+              className={`seg-btn ${params.massInputMode === 'direct' ? 'active' : ''}`}
+              onClick={() => onParamChange('massInputMode', 'direct')}
+            >
+              Direct Mass (m)
+            </button>
           </div>
         </div>
       </div>
 
       {/* Row 2: Mechanical & Task Load Specification */}
       <div className="toolbar-row physics-param-row">
-        {params.massInputMode === 'direct' ? (
+        {params.massInputMode === 'auto' ? (
+          <div className="control-group">
+            <span className="strip-cap">Vision &sect;1.3 &middot; Auto Mass</span>
+            <label className="field-inline" title="Fallback bulk density for unlabeled cardboard boxes or cartons gripped between hands">
+              <span>Unlabeled Box Material (&rho;)</span>
+              <select
+                value={String(params.rho || 400)}
+                onChange={(e) => onParamChange('rho', parseFloat(e.target.value) || 400)}
+              >
+                <option value="250">Cardboard (250 kg/m&sup3;)</option>
+                <option value="400">Plastic / Packed (400 kg/m&sup3;)</option>
+                <option value="600">Wood / Heavy Crate (600 kg/m&sup3;)</option>
+                <option value="1200">Metal Parts (1200 kg/m&sup3;)</option>
+              </select>
+            </label>
+            <span className="derived-mass mono">
+              {visionWeight?.detected
+                ? `${visionWeight.label} · ${visionWeight.L.toFixed(2)}×${visionWeight.W.toFixed(2)}×${visionWeight.H.toFixed(2)}m (V=${visionWeight.volumeM3.toFixed(4)}m³) · ρ=${visionWeight.rho} → m=${visionWeight.massKg.toFixed(2)} kg`
+                : camActive
+                ? 'Scanning hands & object bbox… 0.00 kg (no predefined weight)'
+                : 'Start Camera to detect held object volume & weight'}
+            </span>
+          </div>
+        ) : params.massInputMode === 'direct' ? (
           <div className="control-group">
             <span className="strip-cap">Factor 1 · Static Mass</span>
             <div className="weight-presets" role="group" aria-label="Quick weight presets">
@@ -300,17 +334,19 @@ export default function ControlToolbar({
         )}
 
         <div className="control-group right-group">
-          <label
-            className="check-inline"
-            title="Apply configured load mass only while lifting posture is detected (0 kg while upright/Idle)"
-          >
-            <input
-              type="checkbox"
-              checked={Boolean(params.autoWeightOnLift)}
-              onChange={(e) => onParamChange('autoWeightOnLift', e.target.checked)}
-            />
-            <span>Weight Only on Lift</span>
-          </label>
+          {params.massInputMode !== 'auto' && (
+            <label
+              className="check-inline"
+              title="Apply configured load mass only while lifting posture is detected (0 kg while upright/Idle)"
+            >
+              <input
+                type="checkbox"
+                checked={Boolean(params.autoWeightOnLift)}
+                onChange={(e) => onParamChange('autoWeightOnLift', e.target.checked)}
+              />
+              <span>Weight Only on Lift</span>
+            </label>
+          )}
           <label className="field-inline compact">
             <span>Lifts/min</span>
             <input

@@ -306,13 +306,18 @@ export default function MotionStage({
           </div>
           {currentMetrics && (
             <div className={`hud-weight ${effWeight > 0.05 ? 'is-loaded' : ''}`}>
-              {effWeight > 0.05 ? (
+              {currentMetrics.visionEstimate?.detected ? (
+                <>
+                  {currentMetrics.visionEstimate.label}: <strong>{effWeight.toFixed(2)} kg</strong>
+                  {` · m_eff ${effMass.toFixed(2)} kg`}
+                </>
+              ) : effWeight > 0.05 ? (
                 <>
                   LIFTING <strong>{effWeight.toFixed(1)} kg</strong>
                   {Math.abs(effMass - effWeight) >= 0.4 ? ` · m_eff ${effMass.toFixed(1)} kg` : ''}
                 </>
               ) : (
-                <>IDLE · 0.0 kg</>
+                <>NO LOAD · 0.0 kg</>
               )}
             </div>
           )}

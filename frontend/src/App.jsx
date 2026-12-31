@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FilesetResolver, PoseLandmarker } from '@mediapipe/tasks-vision';
+import { FilesetResolver, ObjectDetector, PoseLandmarker } from '@mediapipe/tasks-vision';
 import TopBar from './components/TopBar';
 import ControlToolbar from './components/ControlToolbar';
 import MotionStage from './components/MotionStage';
@@ -31,6 +31,10 @@ import {
   computeDensityVolume,
   createCausalKinematicsState,
 } from './utils/physics';
+import {
+  createVisionWeightTracker,
+  updateVisionWeightEstimate,
+} from './utils/visionWeight';
 
 function nearestFrameIndex(times, targetT) {
   if (!times?.length) return 0;
@@ -88,19 +92,24 @@ export default function App() {
 
   // Live webcam state
   const [camActive, setCamActive] = useState(false);
-  const [strictFullBody, setStrictFullBody] = useState(true);
+  const [strictFullBody, setStrictFullBody] = useState(false);
   const [liveMetrics, setLiveMetrics] = useState(null);
   const [liveModelOut, setLiveModelOut] = useState(null);
+  const [visionWeight, setVisionWeight] = useState(null);
 
   const videoRef = useRef(null);
   const liveCanvasRef = useRef(null);
   const poseLandmarkerRef = useRef(null);
+  const objectDetectorRef = useRef(null);
   const camStreamRef = useRef(null);
   const rafRef = useRef(null);
   const prevWristRef = useRef(null);
   const prevTimeMsRef = useRef(null);
   const liveBufferRef = useRef([]); // rolling 10 Hz buffer for /api/live-infer
   const livePhysicsStateRef = useRef(createCausalKinematicsState());
+  const visionTrackerRef = useRef(createVisionWeightTracker());
+  const lastDetectionsRef = useRef([]);
+  const lastDetectMsRef = useRef(0);
   const lastLiveSampleMsRef = useRef(0);
   const lastInferPostMsRef = useRef(0);
   const inferBusyRef = useRef(false);
@@ -423,12 +432,16 @@ export default function App() {
     }
     setCamActive(false);
     setLiveModelOut(null);
+    setVisionWeight(null);
     liveBufferRef.current = [];
+    lastDetectionsRef.current = [];
   }, []);
 
   const initMediaPipe = useCallback(async () => {
-    if (poseLandmarkerRef.current) return poseLandmarkerRef.current;
-    setStatusText('Loading MediaPipe Pose Landmarker (CPU)…');
+    if (poseLandmarkerRef.current && objectDetectorRef.current) {
+      return poseLandmarkerRef.current;
+    }
+    setStatusText('Loading MediaPipe Pose + ObjectDetector (vision weight estimation)…');
     let vision;
     try {
       vision = await FilesetResolver.forVisionTasks('/wasm');
@@ -437,17 +450,46 @@ export default function App() {
         'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
       );
     }
-    const landmarker = await PoseLandmarker.createFromOptions(vision, {
-      baseOptions: {
-        modelAssetPath:
-          'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
-        delegate: 'CPU',
-      },
-      runningMode: 'VIDEO',
-      numPoses: 1,
-    });
-    poseLandmarkerRef.current = landmarker;
-    return landmarker;
+    if (!poseLandmarkerRef.current) {
+      poseLandmarkerRef.current = await PoseLandmarker.createFromOptions(vision, {
+        baseOptions: {
+          modelAssetPath:
+            'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
+          delegate: 'CPU',
+        },
+        runningMode: 'VIDEO',
+        numPoses: 1,
+      });
+    }
+    if (!objectDetectorRef.current) {
+      try {
+        objectDetectorRef.current = await ObjectDetector.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath: '/models/efficientdet_lite0.tflite',
+            delegate: 'CPU',
+          },
+          runningMode: 'VIDEO',
+          scoreThreshold: 0.28,
+          maxResults: 6,
+        });
+      } catch {
+        try {
+          objectDetectorRef.current = await ObjectDetector.createFromOptions(vision, {
+            baseOptions: {
+              modelAssetPath:
+                'https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite',
+              delegate: 'CPU',
+            },
+            runningMode: 'VIDEO',
+            scoreThreshold: 0.28,
+            maxResults: 6,
+          });
+        } catch {
+          objectDetectorRef.current = null;
+        }
+      }
+    }
+    return poseLandmarkerRef.current;
   }, []);
 
   const runLiveLoop = useCallback(() => {
@@ -461,6 +503,12 @@ export default function App() {
       return;
     }
 
+    // Match canvas resolution to video stream pixels for exact landmark & bbox alignment
+    if (canvas.width !== vid.videoWidth || canvas.height !== vid.videoHeight) {
+      canvas.width = vid.videoWidth;
+      canvas.height = vid.videoHeight;
+    }
+
     const now = performance.now();
     let res;
     try {
@@ -470,6 +518,18 @@ export default function App() {
       setStatusText(`Pose detection error: ${err.message}`);
       stopCamera();
       return;
+    }
+
+    // Run ObjectDetector every ~180 ms for continuous vision-based box/object weight detection
+    const detector = objectDetectorRef.current;
+    if (detector && now - lastDetectMsRef.current >= 180) {
+      lastDetectMsRef.current = now;
+      try {
+        const detRes = detector.detectForVideo(vid, now);
+        lastDetectionsRef.current = detRes?.detections || [];
+      } catch {
+        // ignore transient detector frame skips
+      }
     }
 
     const ctx = canvas.getContext('2d');
@@ -483,17 +543,59 @@ export default function App() {
       const pts15_2d = MP_TO_15.map((i) => lm2d[i]);
 
       const dtSec = prevTimeMsRef.current ? Math.max(0.02, (now - prevTimeMsRef.current) / 1000) : 0.1;
-      const curPBasePa = computeDensityVolume({
+
+      // Step 1: check posture/holding gesture first without forcing a predefined mass
+      const probeErgo = computeErgonomics({
+        pts15: pts15_3d,
+        vis15,
+        yUp: false,
+        weightKg: 0,
+        liftsPerMin: paramsRef.current.liftsPerMin,
+        gripQuality: paramsRef.current.gripQuality,
+        prevWristMid: prevWristRef.current,
+        dtSec,
+        strictFullBody: strictRef.current,
+      });
+
+      const wrSpan3D = Math.hypot(
+        pts15_3d[5].x - pts15_3d[6].x,
+        pts15_3d[5].y - pts15_3d[6].y,
+        pts15_3d[5].z - pts15_3d[6].z
+      );
+      const isHoldingGesture =
+        (vis15[5] >= 0.45 && vis15[6] >= 0.45 && wrSpan3D >= 0.12 && wrSpan3D <= 0.78) &&
+        (probeErgo.trunk > 15 || probeErgo.knee > 20 || probeErgo.elbow < 145 || probeErgo.wristSpeed > 0.25);
+
+      let activeWeightInput = paramsRef.current.weightKg;
+      let curPBasePa = computeDensityVolume({
         rho: paramsRef.current.rho,
         L: paramsRef.current.boxL,
         W: paramsRef.current.boxW,
         H: paramsRef.current.boxH,
       }).pBasePa;
+      let autoFlag = Boolean(paramsRef.current.autoWeightOnLift);
+      let visEst = null;
+
+      if (paramsRef.current.massInputMode === 'auto') {
+        visEst = updateVisionWeightEstimate(visionTrackerRef.current, {
+          videoEl: vid,
+          lm2d,
+          lm3d,
+          detections: lastDetectionsRef.current,
+          fallbackRho: paramsRef.current.rho || 400,
+          isHoldingGesture,
+        });
+        activeWeightInput = visEst.massKg;
+        curPBasePa = visEst.pBasePa;
+        autoFlag = false; // Vision detector itself decides when an object is held vs 0 kg
+        setVisionWeight(visEst);
+      }
+
       const ergo = computeErgonomics({
         pts15: pts15_3d,
         vis15,
         yUp: false,
-        weightKg: paramsRef.current.weightKg,
+        weightKg: activeWeightInput,
         liftsPerMin: paramsRef.current.liftsPerMin,
         gripQuality: paramsRef.current.gripQuality,
         prevWristMid: prevWristRef.current,
@@ -502,8 +604,13 @@ export default function App() {
         pBasePa: curPBasePa,
         physicsState: livePhysicsStateRef.current,
         strictFullBody: strictRef.current,
-        autoWeightOnLift: Boolean(paramsRef.current.autoWeightOnLift),
+        autoWeightOnLift: autoFlag,
       });
+
+      if (visEst) {
+        ergo.visionEstimate = visEst;
+        ergo.configuredWeight = visEst.massKg;
+      }
 
       if (ergo.isValid) {
         prevWristRef.current = ergo.midWr;
@@ -513,7 +620,7 @@ export default function App() {
       const effRisk = ergo.isValid && ergo.physics ? ergo.physics.compactBand : ergo.risk;
       const pal = riskPalette(effRisk);
       ctx.lineCap = 'round';
-      ctx.lineWidth = 4;
+      ctx.lineWidth = Math.max(3, canvas.width / 220);
       ctx.strokeStyle = pal.stroke;
       for (const [a, b] of BONES_15) {
         ctx.beginPath();
@@ -531,8 +638,35 @@ export default function App() {
         ctx.stroke();
       });
 
-      // Draw held load box & effective weight at wrist midpoint when lifting
-      if (ergo.isValid && ergo.weight > 0.05) {
+      // Draw genuine detected object bounding box (mirrored cleanly) when Vision Auto-Detect is active
+      if (visEst?.detected && visEst.bboxRaw) {
+        const { originX, originY, width, height } = visEst.bboxRaw;
+        const bx = canvas.width - (originX + width);
+        const by = originY;
+        ctx.save();
+        ctx.strokeStyle = pal.stroke;
+        ctx.lineWidth = 2.2;
+        ctx.setLineDash([6, 3]);
+        ctx.strokeRect(bx, by, width, height);
+        ctx.setLineDash([]);
+
+        const tag = `${visEst.label} · ${visEst.massKg.toFixed(2)} kg (ρ=${visEst.rho})`;
+        ctx.font = '700 11.5px ui-monospace, monospace';
+        const tw = ctx.measureText(tag).width + 12;
+        const tagY = Math.max(22, by - 4);
+        ctx.fillStyle = 'rgba(13, 17, 23, 0.88)';
+        ctx.fillRect(bx, tagY - 18, tw, 20);
+        ctx.fillStyle = '#f8fafc';
+        ctx.textAlign = 'left';
+        ctx.fillText(tag, bx + 6, tagY - 4);
+
+        const dimText = `${visEst.L.toFixed(2)}×${visEst.W.toFixed(2)}×${visEst.H.toFixed(2)}m · V=${visEst.volumeM3.toFixed(4)}m³`;
+        ctx.font = '600 10.5px ui-monospace, monospace';
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillText(dimText, bx + 4, Math.min(canvas.height - 6, by + height + 13));
+        ctx.restore();
+      } else if (ergo.isValid && ergo.weight > 0.05) {
+        // Manual / Density mode held load indicator at wrist midpoint
         const lw = pts15_2d[5];
         const rw = pts15_2d[6];
         const wx = ((1 - lw.x + (1 - rw.x)) / 2) * canvas.width;
@@ -551,15 +685,6 @@ export default function App() {
         ctx.fillStyle = '#f8fafc';
         ctx.textAlign = 'center';
         ctx.fillText(`${ergo.weight.toFixed(1)} kg`, wx, by + 17);
-        if (ergo.physics && ergo.physics.fDynN > 1) {
-          ctx.font = '600 11px ui-monospace, monospace';
-          ctx.fillStyle = '#38bdf8';
-          ctx.fillText(
-            `m_eff ${ergo.physics.mEffKg.toFixed(1)} kg · τ=${ergo.physics.tauDynNm.toFixed(0)} N·m`,
-            wx,
-            by - 8
-          );
-        }
         ctx.restore();
       }
 
@@ -628,6 +753,9 @@ export default function App() {
       prevTimeMsRef.current = null;
       liveBufferRef.current = [];
       livePhysicsStateRef.current = createCausalKinematicsState();
+      visionTrackerRef.current = createVisionWeightTracker();
+      lastDetectionsRef.current = [];
+      setVisionWeight(null);
       setAlerts([]);
       lastAlertMsgRef.current = '';
       setCamActive(true);
@@ -647,16 +775,24 @@ export default function App() {
     if (nextMode === 'replay') {
       stopCamera();
       setMode('replay');
+      setParams((prev) => ({
+        ...prev,
+        massInputMode: prev.massInputMode === 'auto' ? 'density' : prev.massInputMode,
+      }));
       setStatusError(false);
       setStatusText(recording ? `Replay mode: ${recording.title}` : 'Replay mode active.');
     } else {
       setIsPlaying(false);
       setMode('live');
+      setParams((prev) => ({
+        ...prev,
+        massInputMode: 'auto',
+      }));
       setAlerts([]);
       lastAlertMsgRef.current = '';
       setLiveMetrics(null);
       setStatusError(false);
-      setStatusText('Live Webcam mode — click Start Camera to track 15 joints.');
+      setStatusText('Live Vision Auto-Weight mode — click Start Camera to detect held objects & risk.');
     }
   };
 
@@ -696,6 +832,7 @@ export default function App() {
               onStrictChange={setStrictFullBody}
               params={params}
               onParamChange={handleParamChange}
+              visionWeight={visionWeight}
               statusText={statusText}
               statusError={statusError}
             />
@@ -741,6 +878,7 @@ export default function App() {
                 mode={mode}
                 liveModelOut={liveModelOut}
                 params={params}
+                visionWeight={visionWeight}
               />
             </div>
           </>
